@@ -127,3 +127,37 @@ export function readPolicy(directory) {
 export function setupIds() {
   return { policyId: shortId('policy'), confirmationId: shortId('confirm') };
 }
+
+/**
+ * "Always allow for this kind": write one per-class override into the saved policy, at the
+ * level the table names for that class, and return the updated policy. The credential
+ * class never reaches here; it asks at every level and nothing widens it.
+ * @param {{ directory: string, actionClass: 'read' | 'write' | 'external' | 'spend', level: number }} input
+ */
+export function allowClass({ directory, actionClass, level }) {
+  const policy = readPolicy(directory);
+  if (!policy || !checkAutonomyPolicy(policy).ok) {
+    throw new BloomError('POLICY_INVALID', 'The saved autonomy policy cannot be changed; run bloom setup again.');
+  }
+  const updated = autonomyPolicy({
+    ...policy,
+    overrides: { ...policy.overrides, [actionClass]: level }
+  });
+  writeJson(directory, POLICY_FILE, updated);
+  return updated;
+}
+
+/**
+ * Write a policy the person changed in settings (a standing rule they wrote, an override
+ * they set): validated by seed before it is written, so a malformed rule never replaces a
+ * working policy.
+ * @param {string} directory the data directory
+ * @param {Record<string, unknown>} policy the new policy record
+ */
+export function writePolicy(directory, policy) {
+  const { ok, errors } = checkAutonomyPolicy(policy);
+  if (!ok) throw new BloomError('POLICY_INVALID', `The autonomy policy does not fit seed's contract: ${errors.join(' ')}`);
+  const updated = autonomyPolicy(policy);
+  writeJson(directory, POLICY_FILE, updated);
+  return updated;
+}

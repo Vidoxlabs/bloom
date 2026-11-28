@@ -12,6 +12,7 @@ import { readTerminalProvider, terminalSelection } from './config.mjs';
 import { doctor } from './doctor.mjs';
 import { setupCommand } from './setup.mjs';
 import { selectProviders } from './providers.mjs';
+import { setupReadiness } from '../setup/readiness.mjs';
 import { lineRenderer } from './render/line.mjs';
 import { jsonRenderer } from './render/json.mjs';
 import { bloomVersion, exportSession, maskWorkspace, replaySession, showSession } from './session-io.mjs';
@@ -151,6 +152,19 @@ async function runCommand(action, args, values) {
     noExtras(args);
   }
   const provider = values.demo ? null : readTerminalProvider(directory);
+  // A real session refuses to start until setup is complete and a route is ready; the
+  // scripted demo is exempt. The reasons are typed, one line each.
+  if (!values.demo) {
+    const state = setupReadiness({ dataDirectory: directory });
+    if (!state.complete) {
+      const detail = state.reasons.map(reason => `- ${reason.code}: ${reason.detail}`).join('\n');
+      const message = `Setup is not complete, so no real session can start:\n${detail}\nRun bloom setup, or choose --demo.`;
+      const result = runResult('refused', 'SETUP_INCOMPLETE');
+      stderr.write(message + '\n');
+      if (values.json) output(result);
+      return result.exitCode;
+    }
+  }
   const workspace = values.workspace ? workspacePath(resolve(values.workspace)) : '';
   const cloud = Boolean(provider && !provider.local);
   let configured = values.demo || provider?.local;
@@ -178,7 +192,7 @@ async function runCommand(action, args, values) {
   if (provider && /-cloud$/i.test(model) && !cloud) {
     return completion(runResult('refused', 'EGRESS_REFUSED'), cloudRefusal(), values.json);
   }
-  openHarness({ ...provider, demo: values.demo, model, terminal: true, headless, profile, cloud }, workspace);
+  openHarness({ ...provider, demo: values.demo, model, terminal: true, headless, profile, cloud, dataDirectory: directory, approvePolicy: policy }, workspace);
   // A workspace without a team name opens the coding loop in that folder.
   const coding = !values.demo && workspace && !values.team;
   const session = values.demo ? harness.createSession({ model })
