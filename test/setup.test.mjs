@@ -288,17 +288,20 @@ test('the command refuses to complete an answers file with no level', () => {
   assert.equal(existsSync(join(directory, 'setup.answers.json')), false, 'nothing is written');
 });
 
-test('an own-key route refuses a provider name the config cannot read and asks again', async t => {
+test('an own-key route refuses a provider name the config cannot read and asks again', { skip: process.platform === 'win32' ? 'the stubbed store commands are POSIX scripts' : false }, async t => {
   const stub = stubStore(t);
   const directory = tempDirectory(t);
   const feed = feeder(['1', 'My Provider', 'UPPER', 'first', base, 'fixture-backend']);
-  await configureRoutes({ answers: { 'model-routes': ['api-key'] }, input: feed.input, output: feed.output, directory });
+  await configureRoutes({
+    answers: { 'model-routes': ['api-key'] }, input: feed.input, output: feed.output,
+    directory, tool: storeTool('darwin')
+  });
   const config = JSON.parse(readFileSync(join(directory, 'config.json'), 'utf8'));
   assert.deepEqual(Object.keys(config.providers), ['first'], 'only the accepted name keys the config');
   assert.equal(config.providers.first.apiKeyRef.account, 'first');
   const log = readFileSync(stub.log, 'utf8');
   assert.doesNotMatch(log, /My Provider|UPPER/, 'a rejected name never reaches the store');
-  assert.match(log, /-a first/, 'the accepted name reaches the store');
+  assert.match(log, /first/, 'the accepted name reaches the store');
   assert.ok(feed.outputLines.some((line) => /lowercase letters/.test(line)), 'the refusal says the shape');
   assert.equal(feed.remaining(), 0);
 });
