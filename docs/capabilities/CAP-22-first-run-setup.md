@@ -125,6 +125,9 @@ And in `test/session-gate.test.mjs` (the gate slice, `CAP-22.3`):
 - `chat and run refuse a real session without completed setup, and the demo is exempt`
 - `the web workspace refuses real turns without completed setup`
 
+And `scripts/smoke.mjs`, run by `npm run smoke` in CI (`CAP-22.4`): the whole path in one
+command, finishing in under a second locally.
+
 ## Slices
 
 - `CAP-22.1` (`bloom`, milestone `M3`, status `landed`): the scripted first-run setup, the
@@ -136,8 +139,12 @@ And in `test/session-gate.test.mjs` (the gate slice, `CAP-22.3`):
   and the chosen autonomy level, with every question naming its setting; the coding loop's
   gate calls seed's `decide`, commands classify upward to external, the headless flag can
   only narrow, and the web workspace refuses real turns without completed setup.
-- `CAP-22.4` (`bloom`, milestone `M3`, status `proposed`): the secret-free end-to-end smoke
-  in CI.
+- `CAP-22.4` (`bloom`, milestone `M3`, status `landed`): the secret-free end-to-end smoke
+  (`npm run smoke`, `scripts/smoke.mjs`): setup from an answers fixture, a refusal case
+  without setup, one headless session against a fake chat-completions provider started in
+  the script's own process (local only, no key), one read, one write and one command
+  through the autonomy gate under a standing rule, then the session export asserted; a CI
+  step runs it on every desktop.
 
 ## Non-goals
 
@@ -167,11 +174,14 @@ with the product decisions of 2026-11-25.
 
 ## Evidence
 
-- `npm test`: 184 tests pass on this branch (166 at `CAP-22.1`, 177 at `CAP-22.2`; +7 for
-  the gate slice, one per acceptance test above), and `npm run test:network` passes. The
+- `npm test`: 185 tests pass on this branch (166 at `CAP-22.1`, 177 at `CAP-22.2`, 184 at
+  `CAP-22.3`; +1 for the standing-rule case), and `npm run test:network` passes. The
   real-session suites complete setup in their fixtures first, because real sessions now
   refuse to start without it; the recorded byte-stable session fixture regenerates with
-  the card's setting line. The store tests run against a stubbed store command
+  the card's setting line.
+- `npm run smoke`: the whole path in one command, observed locally in 0.31 seconds with
+  no secret read or sent and no network beyond the loopback server the script itself
+  starts; CI runs it on every desktop after the test suite. The store tests run against a stubbed store command
   on PATH, under each store command name, and are skipped on Windows, where the adapter is
   the typed `none` and readiness names the environment alternative.
 - The no-default rule is held by the flow (invalid input re-asks, never defaults), the
@@ -186,6 +196,8 @@ with the product decisions of 2026-11-25.
 
 ## Changes
 
+- `2026-11-28`: Land `CAP-22.4`: the secret-free end-to-end smoke as `npm run smoke`, and
+  the CI step that runs it (CAP-22, bloom#25).
 - `2026-11-28`: Land `CAP-22.3`: sessions gated on completed setup, the coding loop's
   approval gate calling seed's `decide` over the five action classes, cards that quote
   their setting and offer the per-class override, the headless flag that only narrows, and

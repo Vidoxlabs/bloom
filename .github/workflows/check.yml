@@ -16,6 +16,7 @@ jobs:
           node-version: '22.13.1'
       - run: npm install --package-lock=false
       - run: npm test
+      - run: npm run smoke
       - run: npm run test:network
   browser:
     runs-on: ubuntu-24.04
