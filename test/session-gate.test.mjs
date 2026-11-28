@@ -180,6 +180,13 @@ test('the command containment still refuses what the gate allowed', async t => {
 
 test('a standing rule the person wrote covers one exact command at level 5', { skip: process.platform === 'win32' ? 'commands that need a shell are refused on this platform, so no command can be covered' : false }, async t => {
   const directory = tempDirectory(t);
+  // Two fixture executables this test writes itself, on a fixed search path it also
+  // creates, so the case never depends on how Node and npm are installed here.
+  const bin = join(directory, 'fixture-bin');
+  mkdirSync(bin, { recursive: true });
+  for (const [name, reply] of [['node', 'fixture-node'], ['npm', 'fixture-npm']]) {
+    writeFileSync(join(bin, name), `#!/bin/sh\necho ${reply}\n`, { mode: 0o755 });
+  }
   const workspace = copyDemoRepo(join(directory, 'workspace'));
   const replies = [
     action('workspace.shell.execute', { command: 'node', args: ['-v'] }),
@@ -189,9 +196,12 @@ test('a standing rule the person wrote covers one exact command at level 5', { s
   const opened = openCodingSession({
     dataDirectory: join(directory, 'data'), workspace,
     provider: scriptedProvider(replies),
-    runtime: { policy: policyAt(5, {
-      standingRules: [{ id: 'rule-node', action: 'workspace.shell.execute', scope: 'node' }]
-    }) }
+    runtime: {
+      policy: policyAt(5, {
+        standingRules: [{ id: 'rule-node', action: 'workspace.shell.execute', scope: 'node' }]
+      }),
+      searchPath: bin
+    }
   });
   const asked = [];
   const { events } = await opened.run('Run commands.', (request) => { asked.push(request.toolId); return 'allow_once'; });

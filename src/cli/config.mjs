@@ -8,6 +8,15 @@ import { checkKeyReference } from '../setup/credential-store.mjs';
 const record = value => value && typeof value === 'object' && !Array.isArray(value);
 const invalid = message => new BloomError('CONFIG_INVALID', message, 400);
 
+/** The one closed shape a provider name must fit: it keys the config file, so the name
+ * the terminal asks for and the name this reader accepts are the same shape. */
+const PROVIDER_NAME = /^[a-z][a-z0-9_-]{0,39}$/;
+
+/** @param {string} name */
+export function checkProviderName(name) {
+  return typeof name === 'string' && PROVIDER_NAME.test(name);
+}
+
 export function readTerminalProvider(directory) {
   let config;
   try {
@@ -23,7 +32,7 @@ export function readTerminalProvider(directory) {
   if (entries.length === 0) return null;
   if (entries.length !== 1) throw invalid('Configure one terminal provider for the team shell.');
   const [[name, provider]] = entries;
-  if (!/^[a-z][a-z0-9_-]{0,39}$/.test(name) || !record(provider) ||
+  if (!checkProviderName(name) || !record(provider) ||
       provider.kind !== 'chat-completions' || typeof provider.baseURL !== 'string' ||
       (provider.locality !== undefined && !['local', 'cloud'].includes(provider.locality)) ||
       (provider.allowInsecureHttp !== undefined && typeof provider.allowInsecureHttp !== 'boolean') ||
@@ -64,6 +73,9 @@ export function terminalSelection(provider, requested) {
  * @param {{ name: string, provider: Record<string, unknown>, models?: Record<string, unknown> }} input
  */
 export function writeProviderConfig(directory, { name, provider, models }) {
+  if (!checkProviderName(name)) {
+    throw invalid('Name the provider with lowercase letters, digits, dashes or underscores, starting with a letter.');
+  }
   const file = join(directory, 'config.json');
   let config = { version: 1 };
   if (existsSync(file)) {
