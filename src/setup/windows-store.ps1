@@ -76,6 +76,11 @@ if ($Mode -eq 'write') {
     # read from the redirect instead; it never rides a command line or an environment
     # variable either way.
     if ([Console]::IsInputRedirected) {
+        # No console to prompt on (a build runner, or a session whose input is a pipe):
+        # one line is read from the redirect. It never rides a command line or an
+        # environment variable, but it is not hidden the way the console prompt is, so
+        # the person is told plainly before the line is read.
+        [Console]::Error.WriteLine('The input is redirected, so the key is read from it and may be visible; run from a console for the hidden prompt.')
         $plain = [Console]::In.ReadLine()
         if ($null -eq $plain) { exit 1 }
     } else {
