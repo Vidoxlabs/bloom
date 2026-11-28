@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "answers": {
+    "model-routes": ["local-model"],
+    "workflow-style": "simple",
+    "autonomy": 5,
+    "questions": "inline",
+    "context-routes": [],
+    "first-agent": "blank",
+    "first-agent-name": "Smoke",
+    "first-agent-character": "Quiet, exact, and done quickly",
+    "first-agent-job": "Prove the whole path works with no secrets"
+  }
+}

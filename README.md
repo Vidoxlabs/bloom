@@ -76,6 +76,7 @@ Agents start at [AGENTS.md](AGENTS.md). Stay in this repository's province.
 
 ```sh
 npm test
+npm run smoke
 npm run test:network
 ```
 

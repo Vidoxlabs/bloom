@@ -611,7 +611,7 @@
           "id": "CAP-22.4",
           "title": "The secret-free end-to-end smoke in CI",
           "milestone": "M3",
-          "status": "proposed"
+          "status": "landed"
         }
       ],
       "toolIds": [],
@@ -626,7 +626,8 @@
       "prs": [
         "bloom#22",
         "bloom#23",
-        "bloom#24"
+        "bloom#24",
+        "bloom#25"
       ],
       "commits": [],
       "adr": [],
