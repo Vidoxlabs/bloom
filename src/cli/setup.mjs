@@ -8,7 +8,7 @@ import { checkAgentTemplate } from '@vidoxlabs/seed';
 
 import { BloomError } from '../errors.mjs';
 import { inspectEndpoint } from '../models.mjs';
-import { writeProviderConfig } from './config.mjs';
+import { checkProviderName, writeProviderConfig } from './config.mjs';
 import { keyPresent, keyReference, storeKeyInteractively, storeTool } from '../setup/credential-store.mjs';
 import { loadSetupScript } from '../setup/script.mjs';
 import { runSetupFlow, routesFromAnswers } from '../setup/flow.mjs';
@@ -85,15 +85,35 @@ async function readEndpoint(input, output, prompt) {
   }
 }
 
+// The provider name keys the config file and the store account, so it is asked in the
+// same closed shape the config reader accepts; a name outside the shape is refused with
+// the reason and asked again, and never written or passed to the store.
+async function readProviderName(input, output) {
+  output('Name this provider (the config file names it by this):');
+  for (;;) {
+    const line = await readLine(input);
+    if (checkProviderName(line)) return line;
+    output('  Use lowercase letters, digits, dashes or underscores, starting with a letter, at most 40 characters.');
+  }
+}
+
+// Where the platform has no credential store adapter, the key comes from an environment
+// variable the config names: the provider name chooses it, so the person never has to
+// invent one. Closed shape: letters, digits and underscores only.
+function environmentNameFor(providerName) {
+  return `BLOOM_${providerName.replace(/-/g, '_').toUpperCase()}_KEY`;
+}
+
 /**
  * Configure the first route that needs it: the own-key route stores its key through the
  * operating system's own prompt (the value never passes through bloom), and the local-model
  * route takes the endpoint into the private config file. A subscription route is recorded
- * and needs nothing here.
+ * and needs nothing here. On a platform with no store adapter the own-key route names an
+ * environment variable instead and says so plainly.
  * @param {{ answers: Record<string, any>, input: () => Promise<string | null>, output: (text: string) => void,
  *   directory: string, tool?: any }} input
  */
-async function configureRoutes({ answers, input, output, directory, tool = storeTool() }) {
+export async function configureRoutes({ answers, input, output, directory, tool = storeTool() }) {
   const kinds = answers['model-routes'] ?? [];
   const first = kinds.find((kind) => kind === 'api-key' || kind === 'local-model');
   if (!first) return;
@@ -101,16 +121,29 @@ async function configureRoutes({ answers, input, output, directory, tool = store
     aliases: [{ alias: 'default', backendModel, workload: 'code' }], default: 'default'
   });
   if (first === 'api-key') {
-    output('Store the key for your endpoint in this computer\'s credential store now?');
-    output('  1) Yes, the store itself will ask you for it');
-    output('  2) Later');
-    if (await askOneOf(input, output, 2) !== 1) {
-      output('  Skipped; bloom setup --status says what is missing until the key is stored.');
-      return;
+    const hasAdapter = tool && tool.platform !== 'none';
+    if (hasAdapter) {
+      output('Store the key for your endpoint in this computer\'s credential store now?');
+      output('  1) Yes, the store itself will ask you for it');
+      output('  2) Later');
+      if (await askOneOf(input, output, 2) !== 1) {
+        output('  Skipped; bloom setup --status says what is missing until the key is stored.');
+        return;
+      }
     }
-    const name = await readNonEmpty(input, output, 'Name this provider (the config file names it by this):');
+    const name = await readProviderName(input, output);
     const baseURL = await readEndpoint(input, output, 'The endpoint base it serves:');
     const backendModel = await readNonEmpty(input, output, 'The model id it serves:');
+    if (!hasAdapter) {
+      const envName = environmentNameFor(name);
+      writeProviderConfig(directory, {
+        name,
+        provider: { kind: 'chat-completions', baseURL, apiKeyEnv: envName },
+        models: modelsFor(backendModel)
+      });
+      output(`This platform has no credential store adapter, so the key comes from an environment variable: set ${envName} in your environment before a session. The config file names it.`);
+      return;
+    }
     const reference = keyReference(name);
     // The store's own prompt takes the value from the person; bloom never sees it.
     const stored = storeKeyInteractively({ tool, service: reference.service, account: reference.account });

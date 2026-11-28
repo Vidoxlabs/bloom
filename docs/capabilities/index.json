@@ -612,6 +612,12 @@
           "title": "The secret-free end-to-end smoke in CI",
           "milestone": "M3",
           "status": "landed"
+        },
+        {
+          "id": "CAP-22.5",
+          "title": "The credential-store review findings: a closed provider-name shape, the store offer only where an adapter exists, the doctor's key row by route kind, and the standing-rule case independent of the Node install",
+          "milestone": "M3",
+          "status": "landed"
         }
       ],
       "toolIds": [],
@@ -627,7 +633,8 @@
         "bloom#22",
         "bloom#23",
         "bloom#24",
-        "bloom#25"
+        "bloom#25",
+        "bloom#26"
       ],
       "commits": [],
       "adr": [],
