@@ -99,8 +99,9 @@ async function readProviderName(input, output) {
 
 // Where the platform has no credential store adapter, the key comes from an environment
 // variable the config names: the provider name chooses it, so the person never has to
-// invent one. Closed shape: letters, digits and underscores only.
-function environmentNameFor(providerName) {
+// invent one. Closed shape: letters, digits and underscores only. Shared by the terminal
+// and the web renderer of the flow.
+export function environmentNameFor(providerName) {
   return `BLOOM_${providerName.replace(/-/g, '_').toUpperCase()}_KEY`;
 }
 

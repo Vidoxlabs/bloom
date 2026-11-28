@@ -174,10 +174,10 @@ with the product decisions of 2026-11-25.
 
 ## Evidence
 
-- `npm test`: 196 tests on this branch, 195 passing and one synthetic round trip that
+- `npm test`: 202 tests on this branch, 201 passing and one synthetic round trip that
   runs only on the Windows CI runner (166 at `CAP-22.1`, 177 at `CAP-22.2`, 184 at
-  `CAP-22.3`, 185 at `CAP-22.4`, 190 at `CAP-22.5`; `CAP-22.6` adds the adapter cases).
-  `npm run test:network` passes. The real-session suites complete
+  `CAP-22.3`, 185 at `CAP-22.4`, 190 at `CAP-22.5`, 196 at `CAP-22.6`; `CAP-22.7` adds
+  the web first-run cases). `npm run test:network` passes. The real-session suites complete
   setup in their fixtures first, because real sessions now refuse to start without it; the
   recorded byte-stable session fixture regenerates with the card's setting line.
 - `npm run smoke`: the whole path in one command, observed locally in 0.31 seconds with
@@ -207,6 +207,13 @@ with the product decisions of 2026-11-25.
 
 ## Changes
 
+- `2026-11-28`: Land `CAP-22.7`: the web first-run screen. An unfinished setup opens the
+  local workspace on the same eight steps over the same flow module, writes the same
+  records through the same store functions, refuses real turns with the typed reasons,
+  preselects nothing (autonomy included), and never takes a key: an own-key route shows
+  the one terminal command that runs the operating system's own prompt and the screen
+  reports when the key is present; a platform without an adapter names the environment
+  setting (CAP-22, bloom#29).
 - `2026-11-28`: Land `CAP-22.6`: the Windows credential store adapter. A helper child
   process prompts through the window's own hidden input and writes a generic credential
   through the Windows credential API, so the value never rides a command line; presence

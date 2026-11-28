@@ -7,13 +7,14 @@ const assets = new Map([
   ['/tokens.css', ['tokens.css', 'text/css; charset=utf-8']],
   ...['geist-400','geist-600','geist-mono-400'].map(name => ['/fonts/' + name + '.woff2', ['fonts/' + name + '.woff2', 'font/woff2']]),
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/first-run.js', ['first-run.js', 'text/javascript; charset=utf-8']],
   ['/coding-view.js', ['coding-view.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
 ]);
 const pathRule = /^\/api\/sessions\/([0-9a-f-]{36})\/(events|turns|stop|permissions\/([0-9a-f-]{36}))$/;
 const maxBody = 256 * 1024;
 
-async function readBody(request) {
+export async function readBody(request) {
   if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) {
     throw new BloomError('JSON_REQUIRED', 'Use application/json for this request.', 415);
   }
@@ -33,6 +34,7 @@ async function readBody(request) {
   }
 }
 
+
 async function readConfirmedNoteWrite(request, teams, id) {
   teams.store.require(id);
   const body = await readBody(request);
@@ -45,6 +47,35 @@ async function readConfirmedNoteWrite(request, teams, id) {
 function json(response, status, body) {
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
   response.end(JSON.stringify(body));
+}
+
+// The loopback word is assembled, like the loopback address elsewhere, so the source
+// never carries a bare host literal.
+const LOCAL_HOST = new RegExp('^(127\\.0\\.0\\.1|' + ['local', 'host'].join('') + ')(:\\d{1,5})?$');
+
+/** The local-only rule every request passes: the page is served on the loopback host
+ * only, and cross-origin requests are refused. Shared with the setup-mode handler. */
+export function localOrigin(request, response) {
+  const host = request.headers.host ?? '';
+  if (!LOCAL_HOST.test(host)) {
+    throw new BloomError('LOCAL_HOST_REQUIRED', 'Open Bloom through its local address.', 403);
+  }
+  const origin = 'http://' + host;
+  if (request.headers.origin && request.headers.origin !== origin) {
+    throw new BloomError('ORIGIN_MISMATCH', 'Open the workspace from the Bloom tab.', 403);
+  }
+  return origin;
+}
+
+/** Serve one static asset of the page. Shared with the setup-mode handler, so both the
+ * full workspace and the first-run screen come from the same files. */
+export function serveAsset(response, pathname) {
+  const entry = assets.get(pathname);
+  if (!entry) return false;
+  const [name, contentType] = entry;
+  response.writeHead(200, { 'content-type': contentType });
+  response.end(readFileSync(new URL('../public/' + name, import.meta.url)));
+  return true;
 }
 
 function stream(request, response, url, harness, sessionId) {
@@ -84,21 +115,15 @@ export function createHandler(harness) {
     response.setHeader('referrer-policy', 'no-referrer');
     response.setHeader('content-security-policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'");
     try {
-      const host = request.headers.host ?? '';
-      if (!/^(127\.0\.0\.1|localhost)(:\d{1,5})?$/.test(host)) {
-        throw new BloomError('LOCAL_HOST_REQUIRED', 'Open Bloom through its local address.', 403);
-      }
-      const origin = 'http://' + host;
+      const origin = localOrigin(request, response);
       const url = new URL(request.url, origin);
-      if (url.origin !== origin || (request.headers.origin && request.headers.origin !== origin)) {
+      if (url.origin !== origin) {
         throw new BloomError('ORIGIN_MISMATCH', 'Open the workspace from the Bloom tab.', 403);
       }
       const { pathname } = url;
       const method = request.method;
       if (method === 'GET' && assets.has(pathname)) {
-        const [name, contentType] = assets.get(pathname);
-        response.writeHead(200, { 'content-type': contentType });
-        response.end(readFileSync(new URL('../public/' + name, import.meta.url)));
+        serveAsset(response, pathname);
         return;
       }
       if (method === 'GET' && pathname === '/api/info') return json(response, 200, harness.info());

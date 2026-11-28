@@ -1,5 +1,6 @@
 import { modelRow, outputViewer, toolRow, usageBudget } from './coding-view.js';
 import { teamView } from './team.js';
+import { firstRunView } from './first-run.js';
 const $ = id => document.getElementById(id);
 const drafts = new Map();
 const pendingSends = new Map();
@@ -400,18 +401,25 @@ $('stop').onclick = async () => {
 
 try {
   const info = await request('/api/info');
-  state.adapterLabels = new Map(info.adapters.map(({ id, label }) => [id, label]));
-  // A coding session needs a runtime. Without one, offer teams only.
-  if (!info.adapters.length) {
-    $('kind').querySelector('option[value="direct"]')?.remove();
-    $('empty-direct').hidden = true;
+  // An unfinished setup opens the first-run screen instead of the workspace: the same
+  // flow, the same records, and real turns stay refused until it completes.
+  if (info.setup === 'incomplete') {
+    $('runtime').textContent = 'First-run setup';
+    await firstRunView({ $, node, request, error }).open();
+  } else {
+    state.adapterLabels = new Map(info.adapters.map(({ id, label }) => [id, label]));
+    // A coding session needs a runtime. Without one, offer teams only.
+    if (!info.adapters.length) {
+      $('kind').querySelector('option[value="direct"]')?.remove();
+      $('empty-direct').hidden = true;
+    }
+    $('runtime').textContent = info.teamProvider.label;
+    $('team-model').value = info.teamProvider.model;
+    $('workspace').value = info.defaultWorkspace ?? '';
+    await Promise.all([refreshSessions(), team.loadPersonas()]);
+    const last = state.sessions.find(session => session.id === localStorage.getItem('vibloom.session'));
+    if (last ?? state.sessions[0]) selectSession(last ?? state.sessions[0]);
   }
-  $('runtime').textContent = info.teamProvider.label;
-  $('team-model').value = info.teamProvider.model;
-  $('workspace').value = info.defaultWorkspace ?? '';
-  await Promise.all([refreshSessions(), team.loadPersonas()]);
-  const last = state.sessions.find(session => session.id === localStorage.getItem('vibloom.session'));
-  if (last ?? state.sessions[0]) selectSession(last ?? state.sessions[0]);
 } catch (failure) {
   $('runtime').textContent = 'Unavailable';
   error(failure.message);
