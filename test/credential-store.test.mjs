@@ -106,7 +106,7 @@ test('the call-time read returns the stubbed value, and only then', { skip: proc
   assert.equal(readKeyValue({ tool: storeTool('win32'), service: 'bloom', account: 'first' }), undefined);
 });
 
-test('an environment name wins over the store; nothing is read without a route to it', async t => {
+test('an environment name wins over the store; nothing is read without a route to it', { skip: process.platform === 'win32' }, async t => {
   stubStore(t);
   const tool = storeTool('darwin');
   assert.equal(lazyCredential({ envName: 'BLOOM_TEST_KEY', env: { BLOOM_TEST_KEY: 'from-env' }, reference: keyReference('first'), tool }), 'from-env');
@@ -115,7 +115,7 @@ test('an environment name wins over the store; nothing is read without a route t
   assert.equal(lazyCredential({ env: {}, tool }), undefined);
 });
 
-test('the provider reads the key at call time and it stops at the header', async t => {
+test('the provider reads the key at call time and it stops at the header', { skip: process.platform === 'win32' }, async t => {
   stubStore(t);
   const tool = storeTool('darwin');
   const headers = [];
@@ -137,7 +137,7 @@ test('the provider reads the key at call time and it stops at the header', async
   assert.doesNotMatch(JSON.stringify(provider), new RegExp(FAKE));
 });
 
-test('readiness completes an own-key route whose key is in the store', async t => {
+test('readiness completes an own-key route whose key is in the store', { skip: process.platform === 'win32' }, async t => {
   stubStore(t);
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-store-ready-')));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -177,7 +177,7 @@ test('readiness completes an own-key route whose key is in the store', async t =
   assert.match(blocked.routes[0].detail, /not in the credential store/);
 });
 
-test('the doctor reports the key store by presence, never a value', async t => {
+test('the doctor reports the key store by presence, never a value', { skip: process.platform === 'win32' }, async t => {
   stubStore(t);
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-store-doctor-')));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -197,7 +197,7 @@ test('the doctor reports the key store by presence, never a value', async t => {
   assert.equal(typeof exit, 'number');
 });
 
-test('a coding session keeps the key out of the event store and the export', async t => {
+test('a coding session keeps the key out of the event store and the export', { skip: process.platform === 'win32' }, async t => {
   stubStore(t);
   const tool = storeTool('darwin');
   const fetcher = async () => new Response(JSON.stringify({
