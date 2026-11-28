@@ -15,39 +15,11 @@ import {
   checkKeyReference, keyPresent, keyReference, lazyCredential, readKeyValue, storeExplain, storeKeyInteractively, storeTool
 } from '../src/setup/credential-store.mjs';
 import { openCodingSession, copyDemoRepo } from './fixtures/coding-session.mjs';
+import { stubStore, STUB_KEY_VALUE } from './fixtures/stub-store.mjs';
 
 const marker = 'bloom-store-endpoint-marker';
 const base = 'https://' + marker + '.invalid/v1';
-const FAKE = 'stub-key-value-never-a-real-one';
-
-/**
- * A stubbed store command on PATH, in the shape of the team precedent: the real command
- * name is resolved, the stub answers it, and no real store is ever called. The stub
- * records its arguments and answers presence and read calls; it never prompts.
- */
-function stubStore(t, { present = true } = {}) {
-  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-store-stub-')));
-  const log = join(directory, 'calls.log');
-  const value = join(directory, 'value');
-  const script = [
-    '#!/bin/sh',
-    `echo "$@" >> ${JSON.stringify(log)}`,
-    `case "$*" in *-w*|*lookup*) if [ -f ${JSON.stringify(value)} ]; then cat ${JSON.stringify(value)}; fi;; esac`,
-    'case "$*" in *absent*) exit 1;; esac',
-    `exit ${present ? 0 : 1}`
-  ].join('\n');
-  // One stub under each store command name, so the tests run on every POSIX platform.
-  writeFileSync(join(directory, 'security'), script, { mode: 0o755 });
-  writeFileSync(join(directory, 'secret-tool'), script, { mode: 0o755 });
-  writeFileSync(value, FAKE + '\n', { mode: 0o600 });
-  const previous = process.env.PATH;
-  process.env.PATH = `${directory}${previous ? ':' + previous : ''}`;
-  t.after(() => {
-    process.env.PATH = previous;
-    rmSync(directory, { recursive: true, force: true });
-  });
-  return { log, directory };
-}
+const FAKE = STUB_KEY_VALUE;
 
 test('the store adapter names each platform\'s own commands', () => {
   const darwin = storeTool('darwin');
@@ -195,6 +167,52 @@ test('the doctor reports the key store by presence, never a value', { skip: proc
   assert.match(text, /pass\s+Key store/);
   assert.doesNotMatch(text, new RegExp(FAKE));
   assert.equal(typeof exit, 'number');
+});
+
+async function doctorText(dataDirectory, { env, tool } = {}) {
+  const lines = [];
+  const stdout = { isTTY: false, write: chunk => { lines.push(String(chunk)); } };
+  await doctor(dataDirectory, {}, { stdin: { isTTY: false }, stdout, ...(env ? { env } : {}), ...(tool ? { tool } : {}) });
+  return lines.join('');
+}
+
+test('the doctor reports an environment key setting by presence, never its value', { skip: process.platform === 'win32' }, async t => {
+  stubStore(t);
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-store-env-')));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const dataDirectory = join(directory, 'data');
+  mkdirSync(dataDirectory, { recursive: true });
+  writeFileSync(join(dataDirectory, 'config.json'), JSON.stringify({
+    version: 1,
+    providers: { first: { kind: 'chat-completions', baseURL: base, apiKeyEnv: 'BLOOM_TEST_KEY' } },
+    models: { aliases: [{ alias: 'default', backendModel: 'fixture-backend', workload: 'code' }], default: 'default' }
+  }), { mode: 0o600 });
+  const present = await doctorText(dataDirectory, { env: { BLOOM_TEST_KEY: FAKE } });
+  assert.match(present, /pass\s+Key store/);
+  assert.match(present, /BLOOM_TEST_KEY setting is present/);
+  assert.doesNotMatch(present, new RegExp(FAKE));
+  const empty = await doctorText(dataDirectory, { env: {} });
+  assert.match(empty, /fail\s+Key store/);
+  assert.match(empty, /BLOOM_TEST_KEY setting is empty/);
+  assert.doesNotMatch(empty, new RegExp(FAKE));
+});
+
+test('the doctor says there is no store on a platform without an adapter', { skip: process.platform === 'win32' }, async t => {
+  stubStore(t);
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-store-none-')));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const dataDirectory = join(directory, 'data');
+  mkdirSync(dataDirectory, { recursive: true });
+  writeFileSync(join(dataDirectory, 'config.json'), JSON.stringify({
+    version: 1,
+    providers: { first: { kind: 'chat-completions', baseURL: base, apiKeyRef: keyReference('first') } },
+    models: { aliases: [{ alias: 'default', backendModel: 'fixture-backend', workload: 'code' }], default: 'default' }
+  }), { mode: 0o600 });
+  const text = await doctorText(dataDirectory, { env: {}, tool: storeTool('win32') });
+  assert.match(text, /unknown\s+Key store/);
+  assert.match(text, /no credential store adapter/);
+  assert.match(text, /environment variable/);
+  assert.doesNotMatch(text, /not in the store/, 'the absent-store line is not the no-adapter line');
 });
 
 test('a coding session keeps the key out of the event store and the export', { skip: process.platform === 'win32' }, async t => {

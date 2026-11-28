@@ -15,7 +15,10 @@ import {
   buildAnswers, buildDefinition, buildPolicy, readAnswers, readDefinition, readPolicy, setupIds, writeSetupRecords
 } from '../src/setup/store.mjs';
 import { setupReadiness } from '../src/setup/readiness.mjs';
-import { setupCommand } from '../src/cli/setup.mjs';
+import { setupCommand, configureRoutes } from '../src/cli/setup.mjs';
+import { writeProviderConfig } from '../src/cli/config.mjs';
+import { storeTool } from '../src/setup/credential-store.mjs';
+import { stubStore } from './fixtures/stub-store.mjs';
 import { BloomError } from '../src/errors.mjs';
 
 const bin = fileURLToPath(new URL('../bin/bloom.mjs', import.meta.url));
@@ -283,4 +286,47 @@ test('the command refuses to complete an answers file with no level', () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /no autonomy level/);
   assert.equal(existsSync(join(directory, 'setup.answers.json')), false, 'nothing is written');
+});
+
+test('an own-key route refuses a provider name the config cannot read and asks again', async t => {
+  const stub = stubStore(t);
+  const directory = tempDirectory(t);
+  const feed = feeder(['1', 'My Provider', 'UPPER', 'first', base, 'fixture-backend']);
+  await configureRoutes({ answers: { 'model-routes': ['api-key'] }, input: feed.input, output: feed.output, directory });
+  const config = JSON.parse(readFileSync(join(directory, 'config.json'), 'utf8'));
+  assert.deepEqual(Object.keys(config.providers), ['first'], 'only the accepted name keys the config');
+  assert.equal(config.providers.first.apiKeyRef.account, 'first');
+  const log = readFileSync(stub.log, 'utf8');
+  assert.doesNotMatch(log, /My Provider|UPPER/, 'a rejected name never reaches the store');
+  assert.match(log, /-a first/, 'the accepted name reaches the store');
+  assert.ok(feed.outputLines.some((line) => /lowercase letters/.test(line)), 'the refusal says the shape');
+  assert.equal(feed.remaining(), 0);
+});
+
+test('a provider name the terminal reader would reject is never written', () => {
+  const directory = tempDirectory(test);
+  assert.throws(
+    () => writeProviderConfig(directory, {
+      name: 'My Provider',
+      provider: { kind: 'chat-completions', baseURL: base, locality: 'local' }
+    }),
+    /Name the provider/);
+  assert.equal(existsSync(join(directory, 'config.json')), false, 'nothing is written');
+});
+
+test('an own-key route offers no store where the platform has no adapter', async t => {
+  const directory = tempDirectory(t);
+  const feed = feeder(['first', base, 'fixture-backend']);
+  await configureRoutes({
+    answers: { 'model-routes': ['api-key'] }, input: feed.input, output: feed.output,
+    directory, tool: storeTool('win32')
+  });
+  const config = JSON.parse(readFileSync(join(directory, 'config.json'), 'utf8'));
+  assert.equal(config.providers.first.apiKeyEnv, 'BLOOM_FIRST_KEY');
+  assert.equal(config.providers.first.apiKeyRef, undefined, 'no store reference without an adapter');
+  const copy = feed.outputLines.join('\n');
+  assert.match(copy, /BLOOM_FIRST_KEY/);
+  assert.match(copy, /environment variable/, 'the copy says where the key comes from and why');
+  assert.doesNotMatch(copy, /credential store now\?/, 'the store offer is absent without an adapter');
+  assert.equal(feed.remaining(), 0);
 });

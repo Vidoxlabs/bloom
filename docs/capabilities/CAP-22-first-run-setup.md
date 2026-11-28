@@ -174,16 +174,24 @@ with the product decisions of 2026-11-25.
 
 ## Evidence
 
-- `npm test`: 185 tests pass on this branch (166 at `CAP-22.1`, 177 at `CAP-22.2`, 184 at
-  `CAP-22.3`; +1 for the standing-rule case), and `npm run test:network` passes. The
-  real-session suites complete setup in their fixtures first, because real sessions now
-  refuse to start without it; the recorded byte-stable session fixture regenerates with
-  the card's setting line.
+- `npm test`: 190 tests pass on this branch (166 at `CAP-22.1`, 177 at `CAP-22.2`, 184 at
+  `CAP-22.3`, 185 at `CAP-22.4`; `CAP-22.5` adds the provider-name, route-kind and
+  adapter-gating cases). `npm run test:network` passes. The real-session suites complete
+  setup in their fixtures first, because real sessions now refuse to start without it; the
+  recorded byte-stable session fixture regenerates with the card's setting line.
 - `npm run smoke`: the whole path in one command, observed locally in 0.31 seconds with
   no secret read or sent and no network beyond the loopback server the script itself
   starts; CI runs it on every desktop after the test suite. The store tests run against a stubbed store command
   on PATH, under each store command name, and are skipped on Windows, where the adapter is
   the typed `none` and readiness names the environment alternative.
+- The standing-rule case at level 5 runs fixture executables the test writes itself onto
+  the runtime's fixed search path, so it passes wherever Node and npm are installed, on a
+  search path that holds only the Node install directory, and when the file runs alone.
+- The three review findings the merge of `CAP-22.2` left open are each held by a test that
+  failed before the fix: the provider name is refused outside the closed shape the config
+  reader accepts (and never written or keyed), the store offer appears only where the
+  platform has an adapter (otherwise the copy names the environment variable), and the
+  doctor's key row reports by route kind, reading presence only.
 - The no-default rule is held by the flow (invalid input re-asks, never defaults), the
   answers mode (a missing level is a typed refusal and nothing is written), and the shipped
   script (no selected or default key).
@@ -196,6 +204,12 @@ with the product decisions of 2026-11-25.
 
 ## Changes
 
+- `2026-11-28`: Land `CAP-22.5`: the three review findings from the `CAP-22.2` merge, each
+  held by a test that failed first (the closed provider-name shape shared with the config
+  reader, the store offer only where the platform has an adapter with the environment
+  alternative named plainly, and the doctor's key row reporting by route kind through
+  presence only), and the standing-rule case made independent of the Node install through
+  fixture executables (CAP-22, bloom#26).
 - `2026-11-28`: Land `CAP-22.4`: the secret-free end-to-end smoke as `npm run smoke`, and
   the CI step that runs it (CAP-22, bloom#25).
 - `2026-11-28`: Land `CAP-22.3`: sessions gated on completed setup, the coding loop's

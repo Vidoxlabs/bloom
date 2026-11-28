@@ -2,7 +2,8 @@
 // in: the store's own command prompts the person, with the terminal inherited. On the way
 // out, the value is read at call time, only in the provider adapter, and never logged,
 // printed, exported, or persisted. The presence check reads only the item's existence,
-// never its value. Windows has no store adapter yet; readiness says so.
+// never its value. A platform with no adapter is typed none; setup and the doctor then
+// name the environment alternative plainly.
 import { spawnSync } from 'node:child_process';
 import { platform as osPlatform } from 'node:os';
 
@@ -99,9 +100,12 @@ export function lazyCredential({ envName, env = process.env, reference, tool }) 
   return undefined;
 }
 
-/** One line for error paths: what the store can and cannot do here. */
+/** One line for error paths: what the store can and cannot do here. A platform whose
+ * storeTool has no adapter is told so, and named the environment alternative. */
 export function storeExplain(platform = osPlatform()) {
-  if (platform === 'win32') return 'Windows has no credential store adapter yet; name an environment variable in the config file instead.';
+  if (storeTool(platform).platform === 'none') {
+    return 'This platform has no credential store adapter, so the key comes from an environment variable named in the config file.';
+  }
   return 'The key lives in this computer\'s credential store; bloom reads it only when a call is made.';
 }
 
