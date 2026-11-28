@@ -101,24 +101,25 @@ test('the Windows adapter round-trips one synthetic value through the real store
   const tool = storeTool('win32');
   const writeSpec = tool.add('bloom', 'synthetic-check');
   const helper = writeSpec.args[4];
-  const write = realSpawn(writeSpec.command, writeSpec.args, { input: SYNTHETIC + '\n', encoding: 'utf8' });
+  // A hard timeout on every leg: a runner without a usable store skips the case rather
+  // than hanging the suite waiting on it.
+  const run = (spec) => realSpawn(spec.command, spec.args, { encoding: 'utf8', timeout: 30_000 });
+  const write = realSpawn(writeSpec.command, writeSpec.args, { input: SYNTHETIC + '\n', encoding: 'utf8', timeout: 30_000 });
   if (write.error || write.status !== 0) {
     t.skip('the runner has no usable Windows credential store');
     return;
   }
   try {
-    const presenceSpec = tool.presence('bloom', 'synthetic-check');
-    const presence = realSpawn(presenceSpec.command, presenceSpec.args, { encoding: 'utf8' });
+    const presence = run(tool.presence('bloom', 'synthetic-check'));
     assert.equal(presence.status, 0, 'the entry exists');
     assert.equal(presence.stdout, '', 'the presence check prints nothing');
-    const readSpec = tool.read('bloom', 'synthetic-check');
-    const read = realSpawn(readSpec.command, readSpec.args, { encoding: 'utf8' });
+    const read = run(tool.read('bloom', 'synthetic-check'));
     assert.equal(read.status, 0);
     assert.equal(read.stdout.trim(), SYNTHETIC, 'the round trip returns the synthetic value');
   } finally {
     const remove = realSpawn('powershell',
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', helper, 'remove', 'bloom/synthetic-check', 'synthetic-check'],
-      { encoding: 'utf8' });
+      { encoding: 'utf8', timeout: 30_000 });
     if (remove.status !== 0) t.diagnostic('the synthetic entry could not be removed from the runner store');
   }
 });

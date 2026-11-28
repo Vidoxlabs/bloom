@@ -71,10 +71,18 @@ $CRED_PERSIST_LOCAL_MACHINE = 2
 
 if ($Mode -eq 'write') {
     # The hidden prompt: the characters the person types are not echoed, and the plain
-    # value exists only inside this process, only until the API call returns.
-    $secure = Read-Host -Prompt "The key for $($TargetName) (typed hidden, stored by Windows)" -AsSecureString
-    $plain = [Runtime.InteropServices.Marshal]::PtrToStringUni(
-        [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+    # value exists only inside this process, only until the API call returns. When the
+    # input is redirected (no console to prompt on, as on a build runner), one line is
+    # read from the redirect instead; it never rides a command line or an environment
+    # variable either way.
+    if ([Console]::IsInputRedirected) {
+        $plain = [Console]::In.ReadLine()
+        if ($null -eq $plain) { exit 1 }
+    } else {
+        $secure = Read-Host -Prompt "The key for $($TargetName) (typed hidden, stored by Windows)" -AsSecureString
+        $plain = [Runtime.InteropServices.Marshal]::PtrToStringUni(
+            [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+    }
     try {
         $bytes = [System.Text.Encoding]::UTF8.GetBytes($plain)
         $blob = [Runtime.InteropServices.Marshal]::AllocHGlobal($bytes.Length)
