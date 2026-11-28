@@ -581,6 +581,53 @@
       "adr": [],
       "decision": null,
       "updated": "2026-11-23"
+    },
+    {
+      "id": "CAP-22",
+      "role": "lead",
+      "status": "in-progress",
+      "claim": "specified",
+      "spec": "docs/capabilities/CAP-22-first-run-setup.md",
+      "slices": [
+        {
+          "id": "CAP-22.1",
+          "title": "The scripted first-run setup in the terminal, with answers and template modes, the three stored records, and typed readiness",
+          "milestone": "M3",
+          "status": "landed"
+        },
+        {
+          "id": "CAP-22.2",
+          "title": "Model keys in the operating system credential store, read at call time only",
+          "milestone": "M3",
+          "status": "proposed"
+        },
+        {
+          "id": "CAP-22.3",
+          "title": "Sessions gated on completed setup and the chosen autonomy level, with every question naming its setting",
+          "milestone": "M3",
+          "status": "proposed"
+        },
+        {
+          "id": "CAP-22.4",
+          "title": "The secret-free end-to-end smoke in CI",
+          "milestone": "M3",
+          "status": "proposed"
+        }
+      ],
+      "toolIds": [],
+      "contracts": [
+        "src/setup/script.mjs"
+      ],
+      "tests": [
+        "test/setup.test.mjs"
+      ],
+      "prs": [
+        "bloom#22"
+      ],
+      "commits": [],
+      "adr": [],
+      "decision": null,
+      "updated": "2026-11-28"
     }
   ]
 }

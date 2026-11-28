@@ -6,6 +6,7 @@ Earlier history lives in git history and [docs/architecture.md](architecture.md)
 
 ### Added
 
+- First-run setup in the terminal: `bloom setup` renders the eight steps of the umbrella's canonical setup script (nothing preselected; the autonomy step takes only an explicit 1 to 5), writes the answers, the agent definition, and the autonomy policy in the data directory through seed's contracts, and reports typed readiness with `bloom setup --status`; `--answers` and `--template` modes for scripts and CI (CAP-22, bloom#22).
 - Run the deterministic coding smoke dataset with `bloom eval --smoke` and emit case and report events (CAP-14, bloom#16).
 - Terminal shell with private endpoint configuration (M1, bloom#1).
 - Phase 0 capability ledger scaffold and Bloom lead specifications (`CAP-04`, `CAP-08`, `CAP-10`, `CAP-14`, `CAP-15`) (CAP-01, bloom#2).

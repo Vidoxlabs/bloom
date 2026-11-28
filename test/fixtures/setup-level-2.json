@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "answers": {
+    "model-routes": ["local-model"],
+    "workflow-style": "advanced",
+    "autonomy": 2,
+    "questions": "inline",
+    "context-routes": [],
+    "first-agent": "blank",
+    "first-agent-name": "Scout",
+    "first-agent-character": "Curious, careful, and plain-spoken",
+    "first-agent-job": "Read the workspace and summarize what it finds"
+  }
+}
