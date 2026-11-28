@@ -164,6 +164,15 @@ function buildPrompt(task, earlier, steps, budget) {
     .filter(Boolean).join('\n\n') + closing;
 }
 
+// The context a standing rule matches against: the exact tool and, for a command, the
+// command name, for a file, its path. One exact action and one exact scope, nothing fuzzy.
+function ruleContext(toolId, args) {
+  if (toolId === SHELL) return { action: toolId, scope: String(args.command ?? '') };
+  if (toolId === 'workspace.text.search') return { action: toolId, scope: String(args.query ?? '') };
+  if (typeof args?.path === 'string') return { action: toolId, scope: args.path };
+  return { action: toolId, scope: '.' };
+}
+
 export function createCodingRuntime({
   provider,
   headless = false,
@@ -277,7 +286,7 @@ export function createCodingRuntime({
       const readPolicy = typeof policy === 'function' ? policy : () => policy;
       const currentPolicy = readPolicy() ?? null;
       const actionClass = actionClassFor(face);
-      const decision = decidePolicy(currentPolicy, actionClass, {});
+      const decision = decidePolicy(currentPolicy, actionClass, ruleContext(toolId, args));
       const level = currentPolicy?.level;
       const overridden = currentPolicy?.overrides?.[actionClass];
       // A session with no usable policy is denied every non-read by seed's decide; the

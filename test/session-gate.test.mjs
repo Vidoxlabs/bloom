@@ -178,6 +178,30 @@ test('the command containment still refuses what the gate allowed', async t => {
   await opened.close();
 });
 
+test('a standing rule the person wrote covers one exact command at level 5', async t => {
+  const directory = tempDirectory(t);
+  const workspace = copyDemoRepo(join(directory, 'workspace'));
+  const replies = [
+    action('workspace.shell.execute', { command: 'node', args: ['-v'] }),
+    action('workspace.shell.execute', { command: 'git', args: ['status'] }),
+    action('run.answer.create', { text: 'Done.' }),
+  ];
+  const opened = openCodingSession({
+    dataDirectory: join(directory, 'data'), workspace,
+    provider: scriptedProvider(replies),
+    runtime: { policy: policyAt(5, {
+      standingRules: [{ id: 'rule-node', action: 'workspace.shell.execute', scope: 'node' }]
+    }) }
+  });
+  const asked = [];
+  const { events } = await opened.run('Run commands.', (request) => { asked.push(request.toolId); return 'allow-once'; });
+  const rows = events.filter(event => event.type === 'tool.updated').map(event => event.data);
+  assert.deepEqual(asked, ['workspace.shell.execute'], 'only the uncovered command asked');
+  assert.equal(rows.find(row => row.summary.startsWith('node')).status, 'completed');
+  assert.equal(rows.find(row => row.summary.startsWith('git')).status, 'completed');
+  await opened.close();
+});
+
 test('chat and run refuse a real session without completed setup, and the demo is exempt', () => {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-gate-cli-')));
   try {

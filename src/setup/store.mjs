@@ -146,3 +146,18 @@ export function allowClass({ directory, actionClass, level }) {
   writeJson(directory, POLICY_FILE, updated);
   return updated;
 }
+
+/**
+ * Write a policy the person changed in settings (a standing rule they wrote, an override
+ * they set): validated by seed before it is written, so a malformed rule never replaces a
+ * working policy.
+ * @param {string} directory the data directory
+ * @param {Record<string, unknown>} policy the new policy record
+ */
+export function writePolicy(directory, policy) {
+  const { ok, errors } = checkAutonomyPolicy(policy);
+  if (!ok) throw new BloomError('POLICY_INVALID', `The autonomy policy does not fit seed's contract: ${errors.join(' ')}`);
+  const updated = autonomyPolicy(policy);
+  writeJson(directory, POLICY_FILE, updated);
+  return updated;
+}
