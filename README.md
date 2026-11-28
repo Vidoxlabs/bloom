@@ -35,6 +35,8 @@ npm start -- --workspace '<sandbox folder>'
 
 The web workspace follows the terminal's rules: local providers only, the configured key setting, and the model profile saved by `bloom doctor --probe`. Team calls send the brief and admitted evidence to that endpoint. Without a provider, Bloom still opens the workspace, notes and files, and a team turn stops with a message pointing at `config.json`.
 
+**Model keys in the credential store.** For an own-key route, `bloom setup` offers to store the key through the operating system's own prompt: the store asks, you type, and the value never passes through Bloom. The private `config.json` names the key by a reference (`apiKeyRef` with a store, a service, and an account), and the key is read only when a call is made, only inside the provider adapter, and never logged, printed, exported, or passed to a command. An `apiKeyEnv` name keeps working for CI and headless runs, and it wins when set. On Windows, name an environment variable instead; `bloom doctor` and `bloom setup --status` say which is missing, and `bloom doctor` reports only whether the key is present, never its value.
+
 Every provider runs behind [seed](https://github.com/Vidoxlabs/seed)'s provider seam: Bloom checks the adapter when it starts and checks every reply against seed's record before the team reads it. A reply outside that record stops the turn.
 
 **Coding sessions** run the coding loop in the chosen folder when a provider is configured. The browser shows streamed text, a row for every model call and tool call, and an approval card before every write and every command. The scripted demo runtime shows the same view without a model. [docs/live-test.md](docs/live-test.md) is the runbook for a first live run in a throwaway sandbox.

@@ -7,6 +7,9 @@ import { readFileSync } from 'node:fs';
 import { checkAgentTemplate } from '@vidoxlabs/seed';
 
 import { BloomError } from '../errors.mjs';
+import { inspectEndpoint } from '../models.mjs';
+import { writeProviderConfig } from './config.mjs';
+import { keyPresent, keyReference, storeKeyInteractively, storeTool } from '../setup/credential-store.mjs';
 import { loadSetupScript } from '../setup/script.mjs';
 import { runSetupFlow, routesFromAnswers } from '../setup/flow.mjs';
 import { readAnswersFile } from '../setup/answers.mjs';
@@ -40,6 +43,97 @@ async function attachReader(stdin, stdout) {
 const levelNames = new Map([
   [1, 'Ask me first'], [2, 'Work alongside'], [3, 'Check in'], [4, 'Handle it'], [5, 'Run in the background']
 ]);
+
+async function readLine(input) {
+  const line = await input();
+  if (line === null) throw new BloomError('SETUP_CANCELLED', 'Setup was cancelled before it finished.');
+  return line.trim();
+}
+
+async function askOneOf(input, output, options) {
+  for (;;) {
+    const line = await readLine(input);
+    const index = Number.parseInt(line, 10);
+    if (Number.isInteger(index) && index >= 1 && index <= options) return index;
+    output(`  Enter a number from 1 to ${options}.`);
+  }
+}
+
+async function readNonEmpty(input, output, prompt) {
+  output(prompt);
+  for (;;) {
+    const line = await readLine(input);
+    if (line) return line;
+    output('  Write at least a few characters.');
+  }
+}
+
+async function readEndpoint(input, output, prompt) {
+  output(prompt);
+  for (;;) {
+    const line = await readLine(input);
+    if (!line) {
+      output('  Enter the address the endpoint prints.');
+      continue;
+    }
+    try {
+      inspectEndpoint(line);
+      return line;
+    } catch {
+      output('  Use HTTPS, or HTTP only for a local endpoint.');
+    }
+  }
+}
+
+/**
+ * Configure the first route that needs it: the own-key route stores its key through the
+ * operating system's own prompt (the value never passes through bloom), and the local-model
+ * route takes the endpoint into the private config file. A subscription route is recorded
+ * and needs nothing here.
+ * @param {{ answers: Record<string, any>, input: () => Promise<string | null>, output: (text: string) => void,
+ *   directory: string, tool?: any }} input
+ */
+async function configureRoutes({ answers, input, output, directory, tool = storeTool() }) {
+  const kinds = answers['model-routes'] ?? [];
+  const first = kinds.find((kind) => kind === 'api-key' || kind === 'local-model');
+  if (!first) return;
+  const modelsFor = (backendModel) => ({
+    aliases: [{ alias: 'default', backendModel, workload: 'code' }], default: 'default'
+  });
+  if (first === 'api-key') {
+    output('Store the key for your endpoint in this computer\'s credential store now?');
+    output('  1) Yes, the store itself will ask you for it');
+    output('  2) Later');
+    if (await askOneOf(input, output, 2) !== 1) {
+      output('  Skipped; bloom setup --status says what is missing until the key is stored.');
+      return;
+    }
+    const name = await readNonEmpty(input, output, 'Name this provider (the config file names it by this):');
+    const baseURL = await readEndpoint(input, output, 'The endpoint base it serves:');
+    const backendModel = await readNonEmpty(input, output, 'The model id it serves:');
+    const reference = keyReference(name);
+    // The store's own prompt takes the value from the person; bloom never sees it.
+    const stored = storeKeyInteractively({ tool, service: reference.service, account: reference.account });
+    const present = keyPresent({ tool, service: reference.service, account: reference.account });
+    writeProviderConfig(directory, {
+      name,
+      provider: { kind: 'chat-completions', baseURL, apiKeyRef: reference },
+      models: modelsFor(backendModel)
+    });
+    output(stored.ok && present.present
+      ? 'The key is in the store and the config file names it.'
+      : 'The config file names the key, but the store did not confirm it; run setup again to retry.');
+    return;
+  }
+  const baseURL = await readEndpoint(input, output, 'Where does the local model listen? (the address its server prints):');
+  const backendModel = await readNonEmpty(input, output, 'The model id it serves:');
+  writeProviderConfig(directory, {
+    name: 'first',
+    provider: { kind: 'chat-completions', baseURL, locality: 'local' },
+    models: modelsFor(backendModel)
+  });
+  output('The local endpoint is in the config file.');
+}
 
 /**
  * @param {string} directory the data directory
@@ -77,6 +171,14 @@ export async function setupCommand(directory, values, { stdin, stdout }) {
       });
       if (!result) return 0;
       ({ answers, identity, finished } = result);
+      if (finished) {
+        await configureRoutes({
+          answers,
+          input: reader.nextLine,
+          output: (text) => stdout.write(text + '\n'),
+          directory
+        });
+      }
     } finally {
       reader.close();
     }
@@ -84,6 +186,9 @@ export async function setupCommand(directory, values, { stdin, stdout }) {
   if (!finished) return 0;
   const level = answers.autonomy;
   stdout.write(`\nYour agent is set to ${levelNames.get(level)} (level ${level}); change it at settings.autonomy.level.\n`);
+  if (values.answers && (answers['model-routes'] ?? []).some((kind) => kind === 'api-key' || kind === 'local-model')) {
+    stdout.write('The endpoint and key come from the private config file in the data directory; bloom setup --status says what is missing.\n');
+  }
   const { policyId, confirmationId } = setupIds();
   const routes = routesFromAnswers(stepsById, answers);
   const useTemplate = template && answers['first-agent'] !== 'blank' ? template : null;

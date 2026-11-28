@@ -1,0 +1,228 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { createChatProvider } from '../src/models.mjs';
+import { exportSession } from '../src/cli/session-io.mjs';
+import { doctor } from '../src/cli/doctor.mjs';
+import { buildAnswers, buildDefinition, buildPolicy, setupIds, writeSetupRecords } from '../src/setup/store.mjs';
+import { loadSetupScript } from '../src/setup/script.mjs';
+import { routesFromAnswers } from '../src/setup/flow.mjs';
+import { setupReadiness } from '../src/setup/readiness.mjs';
+import {
+  checkKeyReference, keyPresent, keyReference, lazyCredential, readKeyValue, storeExplain, storeKeyInteractively, storeTool
+} from '../src/setup/credential-store.mjs';
+import { openCodingSession, copyDemoRepo } from './fixtures/coding-session.mjs';
+
+const marker = 'bloom-store-endpoint-marker';
+const base = 'https://' + marker + '.invalid/v1';
+const FAKE = 'stub-key-value-never-a-real-one';
+
+/**
+ * A stubbed store command on PATH, in the shape of the team precedent: the real command
+ * name is resolved, the stub answers it, and no real store is ever called. The stub
+ * records its arguments and answers presence and read calls; it never prompts.
+ */
+function stubStore(t, { present = true } = {}) {
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-store-stub-')));
+  const log = join(directory, 'calls.log');
+  const value = join(directory, 'value');
+  const script = [
+    '#!/bin/sh',
+    `echo "$@" >> ${JSON.stringify(log)}`,
+    `case "$*" in *-w*|*lookup*) if [ -f ${JSON.stringify(value)} ]; then cat ${JSON.stringify(value)}; fi;; esac`,
+    'case "$*" in *absent*) exit 1;; esac',
+    `exit ${present ? 0 : 1}`
+  ].join('\n');
+  // One stub under each store command name, so the tests run on every POSIX platform.
+  writeFileSync(join(directory, 'security'), script, { mode: 0o755 });
+  writeFileSync(join(directory, 'secret-tool'), script, { mode: 0o755 });
+  writeFileSync(value, FAKE + '\n', { mode: 0o600 });
+  const previous = process.env.PATH;
+  process.env.PATH = `${directory}${previous ? ':' + previous : ''}`;
+  t.after(() => {
+    process.env.PATH = previous;
+    rmSync(directory, { recursive: true, force: true });
+  });
+  return { log, directory };
+}
+
+test('the store adapter names each platform\'s own commands', () => {
+  const darwin = storeTool('darwin');
+  assert.equal(darwin.platform, 'darwin');
+  assert.deepEqual(darwin.add('svc', 'acct').args, ['add-generic-password', '-s', 'svc', '-a', 'acct', '-w']);
+  assert.deepEqual(darwin.presence('svc', 'acct').args, ['find-generic-password', '-s', 'svc', '-a', 'acct']);
+  assert.equal(darwin.read('svc', 'acct').args.at(-1), '-w');
+  const linux = storeTool('linux');
+  assert.equal(linux.add('svc', 'acct').command, 'secret-tool');
+  assert.equal(storeTool('win32').platform, 'none');
+  assert.match(storeExplain('win32'), /no credential store adapter/);
+  assert.match(storeExplain('darwin'), /credential store/);
+});
+
+test('a key reference is a closed shape and setup offers stable names', () => {
+  assert.deepEqual(keyReference('first'), { store: 'os', service: 'bloom', account: 'first' });
+  assert.equal(checkKeyReference(keyReference('first')), true);
+  assert.equal(checkKeyReference({ store: 'os', service: 'bloom', account: 'first', apiKey: 'x' }), false);
+  assert.equal(checkKeyReference({ store: 'garden', service: 'bloom', account: 'first' }), false);
+  assert.equal(checkKeyReference(null), false);
+});
+
+test('the presence check reads only the exit code, never a value', { skip: process.platform === 'win32' }, async t => {
+  const stub = stubStore(t);
+  const tool = storeTool('darwin');
+  const present = keyPresent({ tool, service: 'bloom', account: 'first' });
+  assert.equal(present.present, true);
+  const read = readFileSync(stub.log, 'utf8');
+  assert.match(read, /find-generic-password/);
+  assert.doesNotMatch(read, /-w/);
+  assert.doesNotMatch(read, new RegExp(FAKE));
+});
+
+test('a missing key is reported absent without a value', { skip: process.platform === 'win32' }, async t => {
+  stubStore(t, { present: false });
+  const tool = storeTool('darwin');
+  const present = keyPresent({ tool, service: 'bloom', account: 'absent' });
+  assert.equal(present.present, false);
+});
+
+test('storing runs the store\'s own prompt; the value never passes through bloom', { skip: process.platform === 'win32' }, async t => {
+  const stub = stubStore(t);
+  const tool = storeTool('darwin');
+  const stored = storeKeyInteractively({ tool, service: 'bloom', account: 'first' });
+  assert.equal(stored.ok, true);
+  const read = readFileSync(stub.log, 'utf8');
+  assert.match(read, /add-generic-password -s bloom -a first -w/);
+  assert.doesNotMatch(read, new RegExp(FAKE));
+});
+
+test('the call-time read returns the stubbed value, and only then', { skip: process.platform === 'win32' }, async t => {
+  stubStore(t);
+  const tool = storeTool('darwin');
+  const value = readKeyValue({ tool, service: 'bloom', account: 'first' });
+  assert.equal(value, FAKE);
+  assert.equal(readKeyValue({ tool: storeTool('win32'), service: 'bloom', account: 'first' }), undefined);
+});
+
+test('an environment name wins over the store; nothing is read without a route to it', async t => {
+  stubStore(t);
+  const tool = storeTool('darwin');
+  assert.equal(lazyCredential({ envName: 'BLOOM_TEST_KEY', env: { BLOOM_TEST_KEY: 'from-env' }, reference: keyReference('first'), tool }), 'from-env');
+  assert.equal(lazyCredential({ envName: 'BLOOM_TEST_KEY', env: {}, reference: keyReference('first'), tool }), FAKE);
+  assert.equal(lazyCredential({ envName: undefined, env: {}, reference: keyReference('first'), tool }), FAKE);
+  assert.equal(lazyCredential({ env: {}, tool }), undefined);
+});
+
+test('the provider reads the key at call time and it stops at the header', async t => {
+  stubStore(t);
+  const tool = storeTool('darwin');
+  const headers = [];
+  const fetcher = async (url, options) => {
+    headers.push(options.headers.authorization);
+    return new Response(JSON.stringify({
+      model: 'stubbed', choices: [{ message: { content: '```json\n{"tool":"run.answer.create","args":{"text":"done"}}\n```' }, finish_reason: 'stop' }]
+    }), { headers: { 'content-type': 'application/json' } });
+  };
+  const provider = createChatProvider({
+    baseURL: base,
+    apiKey: () => lazyCredential({ reference: keyReference('first'), tool }),
+    fetcher
+  });
+  const generation = await provider.generate({ system: 'x', prompt: 'y', model: 'stubbed' });
+  assert.equal(generation.text.length > 0, true);
+  assert.deepEqual(headers, ['Bearer ' + FAKE]);
+  // The value never rides along anywhere else: not in the provider's own shape.
+  assert.doesNotMatch(JSON.stringify(provider), new RegExp(FAKE));
+});
+
+test('readiness completes an own-key route whose key is in the store', async t => {
+  stubStore(t);
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-store-ready-')));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const dataDirectory = join(directory, 'data');
+  const { script, digest, stepsById } = loadSetupScript();
+  const { policyId, confirmationId } = setupIds();
+  const answers = {
+    'model-routes': ['api-key'], 'workflow-style': 'simple', autonomy: 3, questions: 'inline',
+    'context-routes': [], 'first-agent': 'blank'
+  };
+  const definition = buildDefinition({
+    template: null, identity: { displayName: 'Scout', character: 'Curious', job: 'Summarize' },
+    workflowStyle: 'simple', autonomy: 3, routes: routesFromAnswers(stepsById, answers), policyId, confirmationId
+  });
+  writeSetupRecords(dataDirectory, {
+    answers: buildAnswers({ script, digest, answers, definition }),
+    definition,
+    policy: buildPolicy({ level: 3, policyId })
+  });
+  writeFileSync(join(dataDirectory, 'config.json'), JSON.stringify({
+    version: 1,
+    providers: { first: { kind: 'chat-completions', baseURL: base, apiKeyRef: keyReference('first') } },
+    models: { aliases: [{ alias: 'default', backendModel: 'fixture-backend', workload: 'code' }], default: 'default' }
+  }), { mode: 0o600 });
+  const state = setupReadiness({ dataDirectory });
+  assert.equal(state.complete, true, JSON.stringify(state.reasons));
+  assert.match(state.routes[0].detail, /credential store/);
+  // A missing key keeps the session blocked with its typed reason.
+  const absent = { ...keyReference('first'), account: 'absent' };
+  writeFileSync(join(dataDirectory, 'config.json'), JSON.stringify({
+    version: 1,
+    providers: { first: { kind: 'chat-completions', baseURL: base, apiKeyRef: absent } },
+    models: { aliases: [{ alias: 'default', backendModel: 'fixture-backend', workload: 'code' }], default: 'default' }
+  }), { mode: 0o600 });
+  const blocked = setupReadiness({ dataDirectory });
+  assert.equal(blocked.complete, false);
+  assert.match(blocked.routes[0].detail, /not in the credential store/);
+});
+
+test('the doctor reports the key store by presence, never a value', async t => {
+  stubStore(t);
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-store-doctor-')));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const dataDirectory = join(directory, 'data');
+  mkdirSync(dataDirectory, { recursive: true });
+  writeFileSync(join(dataDirectory, 'config.json'), JSON.stringify({
+    version: 1,
+    providers: { first: { kind: 'chat-completions', baseURL: base, apiKeyRef: keyReference('first') } },
+    models: { aliases: [{ alias: 'default', backendModel: 'fixture-backend', workload: 'code' }], default: 'default' }
+  }), { mode: 0o600 });
+  const lines = [];
+  const sink = { write: chunk => { lines.push(String(chunk)); } };
+  const exit = await doctor(dataDirectory, {}, { stdin: { isTTY: false }, stdout: { isTTY: false, ...sink, write: chunk => lines.push(String(chunk)) } });
+  const text = lines.join('');
+  assert.match(text, /pass\s+Key store/);
+  assert.doesNotMatch(text, new RegExp(FAKE));
+  assert.equal(typeof exit, 'number');
+});
+
+test('a coding session keeps the key out of the event store and the export', async t => {
+  stubStore(t);
+  const tool = storeTool('darwin');
+  const fetcher = async () => new Response(JSON.stringify({
+    model: 'stubbed', choices: [{ message: { content: '```json\n{"tool":"run.answer.create","args":{"text":"Nothing to change."}}\n```' }, finish_reason: 'stop' }]
+  }), { headers: { 'content-type': 'application/json' } });
+  const provider = createChatProvider({
+    baseURL: base,
+    apiKey: () => lazyCredential({ reference: keyReference('first'), tool }),
+    fetcher
+  });
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-store-session-')));
+  const workspace = copyDemoRepo(join(directory, 'workspace'));
+  const opened = openCodingSession({
+    dataDirectory: join(directory, 'data'), workspace, provider,
+    // The stub endpoint answers in one body; the loop's streaming window is off.
+    runtime: { profile: { streaming: { value: false, source: 'reported' } } }
+  });
+  t.after(async () => {
+    await opened.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const { events, ending } = await opened.run('Say hello.');
+  assert.equal(ending.status, 'finished');
+  let text = '';
+  exportSession(opened.store, opened.session, { write: chunk => { text += chunk; } }, undefined, { exportedAt: new Date(0).toISOString() });
+  assert.doesNotMatch(text, new RegExp(FAKE));
+  assert.doesNotMatch(JSON.stringify(events), new RegExp(FAKE));
+});

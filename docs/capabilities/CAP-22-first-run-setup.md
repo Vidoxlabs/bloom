@@ -47,6 +47,15 @@ records seed owns: the answers, the agent definition, and the autonomy policy.
 - `bloom setup --status [--json]` reports typed reasons: setup not run, setup incomplete,
   definition or policy outside the contract, no model route, no route that can answer
   (a subscription route is typed as not runnable yet), and seed's own readiness reasons.
+- An own-key route stores its key through the operating system's own prompt (`CAP-22.2`):
+  the store's command asks the person, the value never passes through bloom, and the private
+  config holds only a reference (`apiKeyRef`: store, service, account). The key is read at
+  call time, only inside the provider adapter, and never logged, printed, exported, or
+  passed to a command. An `apiKeyEnv` name keeps working for CI and headless runs and wins
+  when set. `bloom doctor` reports only whether the key is present. On Windows there is no
+  store adapter yet; readiness and the doctor say so and name the environment alternative.
+- A local-model route takes its endpoint through a setup prompt into the private config
+  file; the first route the person chose that needs configuring is the one configured.
 
 ## Contract touchpoints
 
@@ -92,12 +101,27 @@ In `test/setup.test.mjs`:
 - `the command completes setup from an answers file`
 - `the command refuses to complete an answers file with no level`
 
+And in `test/credential-store.test.mjs` (the store slice, `CAP-22.2`):
+
+- `the store adapter names each platform's own commands`
+- `a key reference is a closed shape and setup offers stable names`
+- `the presence check reads only the exit code, never a value`
+- `a missing key is reported absent without a value`
+- `storing runs the store's own prompt; the value never passes through bloom`
+- `the call-time read returns the stubbed value, and only then`
+- `an environment name wins over the store; nothing is read without a route to it`
+- `the provider reads the key at call time and it stops at the header`
+- `readiness completes an own-key route whose key is in the store`
+- `the doctor reports the key store by presence, never a value`
+- `a coding session keeps the key out of the event store and the export`
+
 ## Slices
 
 - `CAP-22.1` (`bloom`, milestone `M3`, status `landed`): the scripted first-run setup, the
   answers and template modes, the three stored records, and typed readiness.
-- `CAP-22.2` (`bloom`, milestone `M3`, status `proposed`): model keys in the operating
-  system's credential store, read at call time only.
+- `CAP-22.2` (`bloom`, milestone `M3`, status `landed`): model keys in the operating
+  system's credential store, read at call time only, with presence checks that never read
+  the value and an environment name that keeps winning for CI and headless runs.
 - `CAP-22.3` (`bloom`, milestone `M3`, status `proposed`): sessions gated on completed setup
   and the chosen autonomy level, with every question naming its setting.
 - `CAP-22.4` (`bloom`, milestone `M3`, status `proposed`): the secret-free end-to-end smoke
@@ -131,12 +155,14 @@ with the product decisions of 2026-11-25.
 
 ## Evidence
 
-- `npm test`: 166 tests pass on this branch (152 on `main` before; +14, one per acceptance
-  test above), on the moved seed pin, which is exercised by the generation-record test.
+- `npm test`: 177 tests pass on this branch (166 at `CAP-22.1`; +11 for the store slice),
+  and `npm run test:network` passes. The store tests run against a stubbed store command
+  on PATH, under each store command name, and are skipped on Windows, where the adapter is
+  the typed `none` and readiness names the environment alternative.
 - The no-default rule is held by the flow (invalid input re-asks, never defaults), the
   answers mode (a missing level is a typed refusal and nothing is written), and the shipped
   script (no selected or default key).
-- Manual check at the branch head: each of the umbrella's three public example templates,
+- Manual check at the `CAP-22.1` head: each of the umbrella's three public example templates,
   given to `--template`, is refused with the contract reasons, as the reconciliation record
   predicts; the private drafts are the owner's to import and were never read.
 - Research attempt: the corpora route returned no evidence (plan and queue, exit 2, no
@@ -145,6 +171,9 @@ with the product decisions of 2026-11-25.
 
 ## Changes
 
+- `2026-11-28`: Land `CAP-22.2`: the OS credential store for own-key routes, the call-time
+  read in the provider adapter, presence checks for readiness and the doctor, and the
+  local-model endpoint prompt into the private config (CAP-22, bloom#23).
 - `2026-11-28`: Land `CAP-22.1`: the scripted first-run setup, the answers and template
   modes, the three stored records, and typed readiness, on the moved seed pin (CAP-22,
   bloom#22).
