@@ -599,7 +599,7 @@
           "id": "CAP-22.2",
           "title": "Model keys in the operating system credential store, read at call time only",
           "milestone": "M3",
-          "status": "proposed"
+          "status": "landed"
         },
         {
           "id": "CAP-22.3",
@@ -619,10 +619,12 @@
         "src/setup/script.mjs"
       ],
       "tests": [
-        "test/setup.test.mjs"
+        "test/setup.test.mjs",
+        "test/credential-store.test.mjs"
       ],
       "prs": [
-        "bloom#22"
+        "bloom#22",
+        "bloom#23"
       ],
       "commits": [],
       "adr": [],

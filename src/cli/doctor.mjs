@@ -6,11 +6,12 @@ import { probeProvider } from '../probe.mjs';
 import { profileKey, writeProfile } from '../profile-store.mjs';
 import { readTerminalProvider, terminalSelection } from './config.mjs';
 import { selectProviders } from './providers.mjs';
+import { keyPresent, storeExplain, storeTool } from '../setup/credential-store.mjs';
 import { hasColor } from './render/line.mjs';
 
 // With --probe, doctor also asks the configured provider what it supports and saves the profile.
 // Only the provider's config name and locality are printed, never its address.
-export async function doctor(directory, values, { stdout, stdin, fetcher = fetch, env = process.env, timeouts } = {}) {
+export async function doctor(directory, values, { stdout, stdin, fetcher = fetch, env = process.env, timeouts, tool = storeTool() } = {}) {
   const checks = [];
   const add = (check, status, detail) => checks.push({ check, status, detail });
   const [major, minor] = process.versions.node.split('.').map(Number);
@@ -46,6 +47,17 @@ export async function doctor(directory, values, { stdout, stdin, fetcher = fetch
     if (provider) {
       const detail = provider.unencrypted ? ' Traffic is unencrypted.' : '';
       add('Endpoint rule', 'pass', provider.label + '.' + detail);
+      if (provider.apiKeyRef) {
+        // Presence only: the item is found, its value is never read or printed.
+        const present = keyPresent({ tool, service: provider.apiKeyRef.service, account: provider.apiKeyRef.account });
+        add('Key store', present.present ? 'pass' : 'fail', present.present
+          ? 'The key is present in this computer\'s credential store.'
+          : 'The key is not in the store; run bloom setup to store it through the store\'s own prompt.');
+      } else {
+        add('Key store', 'unknown', provider.apiKeyEnv
+          ? `The key setting is ${provider.apiKeyEnv}.`
+          : storeExplain(tool.platform));
+      }
     } else {
       add('Endpoint rule', 'unknown', 'Set a provider in config.json under --data-dir.');
     }

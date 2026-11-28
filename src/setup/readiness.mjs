@@ -6,17 +6,24 @@ import { agentReadiness, checkAgentDefinition, checkAutonomyPolicy } from '@vido
 
 import { readAnswers, readDefinition, readPolicy } from './store.mjs';
 import { readTerminalProvider } from '../cli/config.mjs';
+import { keyPresent, storeTool } from './credential-store.mjs';
 
 /** A route is runnable when the person's own configuration can answer through it. */
-function routeVerdict(kind, provider, env) {
+function routeVerdict(kind, provider, env, tool) {
   if (kind === 'subscription') return { runnable: false, detail: 'subscription routes are not runnable yet' };
   if (!provider) return { runnable: false, detail: 'no provider is configured in the private config file' };
   const { local } = provider;
   if (kind === 'api-key') {
-    if (!provider.apiKeyEnv) return { runnable: false, detail: 'the configured provider names no key setting' };
-    return env[provider.apiKeyEnv]
-      ? { runnable: true, detail: 'the configured key setting is present' }
-      : { runnable: false, detail: `the ${provider.apiKeyEnv} setting is empty` };
+    if (provider.apiKeyEnv && env[provider.apiKeyEnv]) return { runnable: true, detail: 'the configured key setting is present' };
+    if (provider.apiKeyRef) {
+      const present = keyPresent({ tool, service: provider.apiKeyRef.service, account: provider.apiKeyRef.account });
+      if (present.present) return { runnable: true, detail: 'the key is present in the credential store' };
+      return { runnable: false, detail: tool.platform === 'none'
+        ? 'this platform has no store adapter; name an environment variable in the config file instead'
+        : 'the key is not in the credential store yet' };
+    }
+    if (provider.apiKeyEnv) return { runnable: false, detail: `the ${provider.apiKeyEnv} setting is empty` };
+    return { runnable: false, detail: 'the configured provider names no key setting' };
   }
   if (kind === 'local-model') {
     if (!local) return { runnable: false, detail: 'the configured provider is a cloud one' };
@@ -27,11 +34,11 @@ function routeVerdict(kind, provider, env) {
 
 /**
  * The state of a data directory: what setup wrote, and what still blocks a session.
- * @param {{ dataDirectory: string, env?: Record<string, string | undefined> }} input
+ * @param {{ dataDirectory: string, env?: Record<string, string | undefined>, tool?: any }} input
  * @returns {{ complete: boolean, reasons: Array<{ code: string, detail: string }>,
  *   answers: any, definition: any, policy: any, routes: Array<{ kind: string, label: string, runnable: boolean, detail: string }> }}
  */
-export function setupReadiness({ dataDirectory, env = process.env }) {
+export function setupReadiness({ dataDirectory, env = process.env, tool = storeTool() }) {
   const reasons = [];
   const answers = readAnswers(dataDirectory);
   if (!answers) {
@@ -60,7 +67,7 @@ export function setupReadiness({ dataDirectory, env = process.env }) {
     } catch {
       provider = null; // An unreadable provider configuration is a route detail, not a crash.
     }
-    routes = definition.modelRoutes.map((route) => ({ ...route, ...routeVerdict(route.kind, provider, env) }));
+    routes = definition.modelRoutes.map((route) => ({ ...route, ...routeVerdict(route.kind, provider, env, tool) }));
     if (definition.modelRoutes.length === 0) {
       reasons.push({ code: 'no-model-route', detail: 'choose at least one model route in settings' });
     } else if (!routes.some((route) => route.runnable)) {
