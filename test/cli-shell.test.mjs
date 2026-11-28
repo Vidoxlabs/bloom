@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Store } from '../src/store.mjs';
+import { completeSetup } from './helpers/setup-records.mjs';
 import { Harness } from '../src/harness.mjs';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
@@ -32,6 +33,7 @@ function configure(directory, overrides = {}, backendModel = 'fixture-backend') 
     providers: { lab: { kind: 'chat-completions', baseURL: base, locality: 'local', ...overrides } },
     models: { aliases: [{ alias: 'fixture', backendModel, workload: 'code' }], default: 'fixture' },
   }), { mode: 0o600 });
+  completeSetup(directory);
 }
 const draft = { message: 'I assigned the fixture.', agents: [{ name: 'Researcher', assignment: 'Read the supplied fixture.' }] };
 const noUsage = preload(`
@@ -70,12 +72,12 @@ test('allow-read admits only a read request', async () => {
   }
 });
 
-test('headless run reports missing provider and missing counts truthfully', t => {
+test('headless run reports missing setup and missing counts truthfully', t => {
   const directory = fixture(t);
   const absent = command(directory, ['run', '--headless', '--json', 'Task']);
-  assert.equal(absent.status, 1, absent.stderr);
-  assert.match(absent.stderr, /config\.json.*--data-dir/);
-  assert.equal(result(absent.stdout).exitCode, 1);
+  assert.equal(absent.status, 3, absent.stderr);
+  assert.match(absent.stderr, /Setup is not complete/);
+  assert.equal(result(absent.stdout).reason, 'SETUP_INCOMPLETE');
   configure(directory);
   addSpecialist(directory);
   const run = command(directory, ['run', '--headless', '--json', '--token-limit', '10', 'Task'], { preload: noUsage });

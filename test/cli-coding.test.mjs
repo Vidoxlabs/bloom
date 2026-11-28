@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { copyDemoRepo } from './fixtures/coding-session.mjs';
+import { completeSetup } from './helpers/setup-records.mjs';
 import { action } from './fixtures/demo-provider.mjs';
 
 const bin = fileURLToPath(new URL('../bin/bloom.mjs', import.meta.url));
@@ -47,6 +48,7 @@ function setup(t) {
     providers: { lab: { kind: 'chat-completions', baseURL: base, locality: 'local' } },
     models: { aliases: [{ alias: 'fixture', backendModel: 'fixture-backend', workload: 'code' }], default: 'fixture' },
   }), { mode: 0o600 });
+  completeSetup(data);
   return { data, workspace };
 }
 

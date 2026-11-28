@@ -31,8 +31,15 @@ export function openCodingSession({
 }) {
   const counters = stable ? stableCounters() : {};
   const store = new Store(dataDirectory, { redact, clock: counters.now, newId: counters.newId });
+  // The fixture session runs at level 2 unless a test says otherwise: reads run on their
+  // own, writes and commands ask, which is the behavior these fixtures were recorded with.
+  const policy = options.policy ?? {
+    kind: 'autonomy.policy', schema: 1, id: 'policy-fixture', level: 2,
+    overrides: {}, standingRules: [], spendBudget: null
+  };
   const runtime = createCodingRuntime({
-    provider, headless, searchPath: dirname(process.execPath), clock: counters.clock, newId: counters.newId, ...options,
+    provider, headless, searchPath: dirname(process.execPath), clock: counters.clock, newId: counters.newId,
+    ...options, policy,
   });
   const harness = new Harness({ store, adapters: [runtime], dataDirectory, newId: counters.newId });
   const session = harness.createSession({ workspace, adapter: runtime.id, model });

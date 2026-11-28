@@ -581,6 +581,65 @@
       "adr": [],
       "decision": null,
       "updated": "2026-11-23"
+    },
+    {
+      "id": "CAP-22",
+      "role": "lead",
+      "status": "in-progress",
+      "claim": "specified",
+      "spec": "docs/capabilities/CAP-22-first-run-setup.md",
+      "slices": [
+        {
+          "id": "CAP-22.1",
+          "title": "The scripted first-run setup in the terminal, with answers and template modes, the three stored records, and typed readiness",
+          "milestone": "M3",
+          "status": "landed"
+        },
+        {
+          "id": "CAP-22.2",
+          "title": "Model keys in the operating system credential store, read at call time only",
+          "milestone": "M3",
+          "status": "landed"
+        },
+        {
+          "id": "CAP-22.3",
+          "title": "Sessions gated on completed setup and the chosen autonomy level, with every question naming its setting",
+          "milestone": "M3",
+          "status": "landed"
+        },
+        {
+          "id": "CAP-22.4",
+          "title": "The secret-free end-to-end smoke in CI",
+          "milestone": "M3",
+          "status": "landed"
+        },
+        {
+          "id": "CAP-22.5",
+          "title": "The credential-store review findings: a closed provider-name shape, the store offer only where an adapter exists, the doctor's key row by route kind, and the standing-rule case independent of the Node install",
+          "milestone": "M3",
+          "status": "landed"
+        }
+      ],
+      "toolIds": [],
+      "contracts": [
+        "src/setup/script.mjs"
+      ],
+      "tests": [
+        "test/setup.test.mjs",
+        "test/credential-store.test.mjs",
+        "test/session-gate.test.mjs"
+      ],
+      "prs": [
+        "bloom#22",
+        "bloom#23",
+        "bloom#24",
+        "bloom#25",
+        "bloom#26"
+      ],
+      "commits": [],
+      "adr": [],
+      "decision": null,
+      "updated": "2026-11-28"
     }
   ]
 }

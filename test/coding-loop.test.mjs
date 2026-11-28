@@ -321,7 +321,10 @@ test('approval-runs-only-on-allow-choices', async t => {
     action('workspace.file.write', { path: 'NOTES.md', content: 'after\n' }),
     action('run.answer.create', { text: 'Done.' }),
   ]);
-  const runtime = createCodingRuntime({ provider, searchPath: join(process.execPath, '..') });
+  const runtime = createCodingRuntime({
+    provider, searchPath: join(process.execPath, '..'),
+    policy: { kind: 'autonomy.policy', schema: 1, id: 'policy-fixture', level: 2, overrides: {}, standingRules: [], spendBudget: null },
+  });
   const toolRows = [];
   const ending = await runtime.run(
     { workspace, model: 'scripted/coding', prompt: 'Write.', signal: AbortSignal.timeout(15_000) },

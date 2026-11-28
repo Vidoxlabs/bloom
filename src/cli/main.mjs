@@ -10,7 +10,9 @@ import { readProfile, profileKey } from '../profile-store.mjs';
 import { isBloomSandbox } from '../sandbox-marker.mjs';
 import { readTerminalProvider, terminalSelection } from './config.mjs';
 import { doctor } from './doctor.mjs';
+import { setupCommand } from './setup.mjs';
 import { selectProviders } from './providers.mjs';
+import { setupReadiness } from '../setup/readiness.mjs';
 import { lineRenderer } from './render/line.mjs';
 import { jsonRenderer } from './render/json.mjs';
 import { bloomVersion, exportSession, maskWorkspace, replaySession, showSession } from './session-io.mjs';
@@ -22,6 +24,7 @@ const flag = { type: 'boolean' };
 const common = { help: { ...flag, short: 'h' }, version: { ...flag, short: 'v' }, 'data-dir': string };
 const sharedRun = { model: string, workspace: string, demo: flag, 'allow-cloud': flag };
 const commands = {
+  setup: { answers: string, template: string, status: flag, json: flag },
   chat: { ...sharedRun, team: string },
   run: { ...sharedRun, headless: flag, json: flag, 'max-calls': string, 'token-limit': string, 'approve-policy': string, 'output-last-message': string },
   doctor: { json: flag, probe: flag, 'allow-cloud': flag },
@@ -31,6 +34,7 @@ const commands = {
   memory: { team: string, text: string, confirm: flag },
 };
 const help = {
+  setup: 'bloom setup [--answers FILE] [--template FILE]  |  bloom setup --status [--json]  (first-run setup; the autonomy level is never preselected)',
   chat: 'bloom chat [--team NAME] [--model ALIAS] [--workspace PATH] [--demo] [--allow-cloud]  (--workspace without --team runs the coding loop)',
   run: 'bloom run --headless (PROMPT | -) [--json] [--max-calls N] [--token-limit N] [--approve-policy deny|allow-read] [--output-last-message FILE] [--model ALIAS] [--workspace PATH] [--demo] [--allow-cloud]',
   doctor: 'bloom doctor [--json] [--probe] [--allow-cloud]  (--probe asks the configured provider what it supports and saves its profile)',
@@ -148,6 +152,19 @@ async function runCommand(action, args, values) {
     noExtras(args);
   }
   const provider = values.demo ? null : readTerminalProvider(directory);
+  // A real session refuses to start until setup is complete and a route is ready; the
+  // scripted demo is exempt. The reasons are typed, one line each.
+  if (!values.demo) {
+    const state = setupReadiness({ dataDirectory: directory });
+    if (!state.complete) {
+      const detail = state.reasons.map(reason => `- ${reason.code}: ${reason.detail}`).join('\n');
+      const message = `Setup is not complete, so no real session can start:\n${detail}\nRun bloom setup, or choose --demo.`;
+      const result = runResult('refused', 'SETUP_INCOMPLETE');
+      stderr.write(message + '\n');
+      if (values.json) output(result);
+      return result.exitCode;
+    }
+  }
   const workspace = values.workspace ? workspacePath(resolve(values.workspace)) : '';
   const cloud = Boolean(provider && !provider.local);
   let configured = values.demo || provider?.local;
@@ -175,7 +192,7 @@ async function runCommand(action, args, values) {
   if (provider && /-cloud$/i.test(model) && !cloud) {
     return completion(runResult('refused', 'EGRESS_REFUSED'), cloudRefusal(), values.json);
   }
-  openHarness({ ...provider, demo: values.demo, model, terminal: true, headless, profile, cloud }, workspace);
+  openHarness({ ...provider, demo: values.demo, model, terminal: true, headless, profile, cloud, dataDirectory: directory, approvePolicy: policy }, workspace);
   // A workspace without a team name opens the coding loop in that folder.
   const coding = !values.demo && workspace && !values.team;
   const session = values.demo ? harness.createSession({ model })
@@ -267,6 +284,9 @@ async function main(argv) {
   }
   directory = dataPath(values['data-dir'], values.demo);
   switch (action) {
+    case 'setup':
+      noExtras(positionals);
+      return setupCommand(directory, values, { stdin, stdout });
     case 'chat':
     case 'run': return runCommand(action, positionals, values);
     case 'doctor':
