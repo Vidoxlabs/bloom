@@ -1,3 +1,5 @@
+<!-- Managed file. Propose changes by pull request; they are carried into the shared templates. hash: 8627038bc1f2a5b3 -->
+
 # Bloom workspace
 
 Bloom is the public team workspace. A person runs it locally, gives a head agent a task, and reads the group conversation, the shared desktop, and the notes. This repository is the application. It is not the harness foundation, the memory fabric, retrieval, the admission loop, the tooling packs, or the test lattice.
@@ -46,7 +48,7 @@ Bloom imports seed for the provider seam and drosera for the workspace tool face
 
 `package.json` pins seed to one commit. A seed release does not require a bloom change. Move the pin only when the task asks for it, and run `npm install` and `npm test` after moving it. Adopting another family package is a later change, named by its own task.
 
-Bloom ships no coding runtime and no vendor connection. Teams reach a model through any chat-completions endpoint configured in the private `config.json` in the data directory, and the terminal and the web workspace take it from no command line. Do not add a default service, a vendor-specific provider, or a coding runtime unless the task asks for one.
+Bloom ships no coding runtime and no vendor connection. Teams reach a model through any chat-completions endpoint configured in the private `config.json` in the data directory, and the terminal and the web workspace take it from no command line. A local model endpoint is always written `<your-endpoint>`, and a key is never typed into an agent chat: it goes to the operating system credential store's own prompt. Do not add a default service, a vendor-specific provider, or a coding runtime unless the task asks for one.
 
 ## Skills
 
