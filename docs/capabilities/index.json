@@ -633,7 +633,8 @@
         "bloom#22",
         "bloom#23",
         "bloom#24",
-        "bloom#25"
+        "bloom#25",
+        "bloom#26"
       ],
       "commits": [],
       "adr": [],
