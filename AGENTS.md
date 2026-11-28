@@ -46,7 +46,7 @@ Bloom imports seed for the provider seam and drosera for the workspace tool face
 
 `package.json` pins seed to one commit. A seed release does not require a bloom change. Move the pin only when the task asks for it, and run `npm install` and `npm test` after moving it. Adopting another family package is a later change, named by its own task.
 
-Bloom ships no coding runtime and no vendor connection. Teams reach a model through any chat-completions endpoint named with `--api-base`. Do not add a default service, a vendor-specific provider, or a coding runtime unless the task asks for one.
+Bloom ships no coding runtime and no vendor connection. Teams reach a model through any chat-completions endpoint configured in the private `config.json` in the data directory, and the terminal and the web workspace take it from no command line. Do not add a default service, a vendor-specific provider, or a coding runtime unless the task asks for one.
 
 ## Skills
 

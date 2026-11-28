@@ -1,0 +1,151 @@
+# CAP-22: First-run setup in the terminal
+
+- ID: `CAP-22`
+- Title: First-run setup in the terminal
+- Lead: `bloom`
+- Touches: `seed`
+- Horizon: `now`
+- Milestone: `M3`
+- CLI phase: `P2`
+- Status: `in-progress`
+- Claim: `specified`
+- Depends on: `CAP-20` (the agent definition record), `CAP-21` (the autonomy policy record)
+- Research: unavailable (no corpus; see Evidence)
+
+## Why
+
+A person opens the workspace for the first time and has to end up with an agent they chose:
+a model route, a workflow style, an autonomy level, a way to be asked questions, the context
+routes they turned on, and a first agent. The product rule is that nothing is preselected
+and no level appears because nothing was picked. Without a scripted setup, every consumer
+invents its own questions, and the easy defaults are the dangerous ones.
+
+`CAP-22` renders the umbrella's canonical setup script in bloom's terminal and writes the
+records seed owns: the answers, the agent definition, and the autonomy policy.
+
+## What it does
+
+- `bloom setup` renders the eight steps from a byte-identical copy of the umbrella's
+  `setup-script.json`, with its digest recorded and checked at load. The autonomy step opens
+  with nothing chosen and accepts only an explicit 1 to 5, and says so when the input is
+  anything else.
+- The model-route step records the kinds the person chose, in order, with their labels. A
+  subscription route is recorded and reported not runnable yet by readiness; no route is
+  preselected. The questions step records inbox, inline, or digest. Context routes are
+  recorded only.
+- The first agent starts from a template that fits seed's `agent.template` contract, or
+  from a blank page; the person still names it, describes its character, and gives it a job.
+- The review screen lists every answer with the setting it can be changed at, and nothing is
+  written until Finish.
+- The answers, the agent definition (seed's `agent.definition`), and the autonomy policy
+  (seed's `autonomy.policy`) are written in the data directory, validated by seed before
+  they are written. No record holds a key, a token, or an endpoint; the validators refuse
+  those shapes.
+- `bloom setup --answers FILE` completes setup from a file, for scripts and CI, and the file
+  still has to name a level explicitly. `bloom setup --template FILE` starts from a template
+  that fits seed's contract; the level and the routes stay the person's choices.
+- `bloom setup --status [--json]` reports typed reasons: setup not run, setup incomplete,
+  definition or policy outside the contract, no model route, no route that can answer
+  (a subscription route is typed as not runnable yet), and seed's own readiness reasons.
+
+## Contract touchpoints
+
+- `bloom`: this repository's `src/setup/` (the script copy, the flow, the answers mode, the
+  record store, and readiness) and `src/cli/setup.mjs` (the command).
+- `seed`: `docs/contracts/agent-definition.md` (the definition record and its readiness
+  facts) and `docs/contracts/autonomy-policy.md` (the policy record and `decide`).
+- The umbrella repository pins the canonical setup script; its check enforces byte equality
+  with the copy shipped here, and this slice records the digest.
+
+## Tool IDs and events
+
+### Tool IDs
+
+None defined by this capability.
+
+| Tool ID | Effect | Third-party egress | Owner gate | Summary |
+| --- | --- | --- | --- | --- |
+
+### Events
+
+None defined by this capability.
+
+| Event | Emitter | Payload summary |
+| --- | --- | --- | --- |
+
+## Acceptance tests
+
+In `test/setup.test.mjs`:
+
+- `the shipped setup script is the canonical copy and preselects nothing`
+- `the flow asks every step and the autonomy step takes only an explicit level`
+- `the review screen shows every answer with the setting it changes at`
+- `look around first leaves setup unfinished and writes nothing`
+- `going back at review restarts the flow and answers again`
+- `an answers file must name an explicit level`
+- `an answers file with a choice the script does not offer is refused`
+- `a template that fits seed pre-fills the first agent and passes its tool scope`
+- `a template outside seed's contract is refused with its reasons`
+- `setup writes three records that validate and hold no key or endpoint`
+- `readiness reports typed reasons and completes with a local provider`
+- `readiness types the subscription route and an empty key setting`
+- `the command completes setup from an answers file`
+- `the command refuses to complete an answers file with no level`
+
+## Slices
+
+- `CAP-22.1` (`bloom`, milestone `M3`, status `landed`): the scripted first-run setup, the
+  answers and template modes, the three stored records, and typed readiness.
+- `CAP-22.2` (`bloom`, milestone `M3`, status `proposed`): model keys in the operating
+  system's credential store, read at call time only.
+- `CAP-22.3` (`bloom`, milestone `M3`, status `proposed`): sessions gated on completed setup
+  and the chosen autonomy level, with every question naming its setting.
+- `CAP-22.4` (`bloom`, milestone `M3`, status `proposed`): the secret-free end-to-end smoke
+  in CI.
+
+## Non-goals
+
+- The web first-run screen and the desktop shell: later slices, in the umbrella's plan.
+- The subscription route's sign-in: recorded, not runnable, until the vendor programs exist.
+- The questions inbox UI and pairing: the answers are recorded only.
+- A second agent, agent editing, or settings screens: the records are the start of those,
+  not those.
+
+## Family rules and conflicts
+
+- **No default autonomy.** The flow, the answers mode, and the records never fill a level;
+  a missing level is a typed refusal (umbrella ADR-0003).
+- **Route kinds and labels only.** No record holds a key, a token, or an endpoint (umbrella
+  ADR-0004); the key itself goes to the credential store in `CAP-22.2`.
+- **Generic templates.** A template that fits seed's contract carries no personal names
+  (umbrella ADR-0002). The umbrella's three public example templates are in the draft
+  schema and are refused until the umbrella reconciles them to seed's contract; the
+  reconciliation is recorded there, not here.
+- **The setup script is the umbrella's.** This repository ships a byte-identical copy with
+  its digest recorded; the umbrella's check enforces the equality at this pin.
+
+## Open owner decisions
+
+None. The eight steps and their copy are the umbrella's canonical setup script, confirmed
+with the product decisions of 2026-11-25.
+
+## Evidence
+
+- `npm test`: 166 tests pass on this branch (152 on `main` before; +14, one per acceptance
+  test above), on the moved seed pin, which is exercised by the generation-record test.
+- The no-default rule is held by the flow (invalid input re-asks, never defaults), the
+  answers mode (a missing level is a typed refusal and nothing is written), and the shipped
+  script (no selected or default key).
+- Manual check at the branch head: each of the umbrella's three public example templates,
+  given to `--template`, is refused with the contract reasons, as the reconciliation record
+  predicts; the private drafts are the owner's to import and were never read.
+- Research attempt: the corpora route returned no evidence (plan and queue, exit 2, no
+  registered corpus). The slice is built against the umbrella's published setup script and
+  seed's merged contracts; the corpus reconciliation stays open.
+
+## Changes
+
+- `2026-11-28`: Land `CAP-22.1`: the scripted first-run setup, the answers and template
+  modes, the three stored records, and typed readiness, on the moved seed pin (CAP-22,
+  bloom#22).
+- `2026-11-28`: Initial capability specification registered (CAP-22, bloom#22).
