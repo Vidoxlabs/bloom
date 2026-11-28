@@ -6,14 +6,42 @@
 // name the environment alternative plainly.
 import { spawnSync } from 'node:child_process';
 import { platform as osPlatform } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 import { BloomError } from '../errors.mjs';
 
-/** The commands one platform's store speaks. `read` exists for the provider adapter only. */
-export function storeTool(platform = osPlatform()) {
+// The helper the Windows adapter runs: it prompts through the window's own hidden input
+// and writes through the Windows credential API, so the value never rides a command line.
+const WINDOWS_HELPER = fileURLToPath(new URL('./windows-store.ps1', import.meta.url));
+
+// The one closed target shape the Windows adapter writes or reads: the reference's
+// service, a slash, and the provider account. Anything else is refused before a child
+// process is ever started.
+const WINDOWS_TARGET = /^([a-z][a-z0-9_-]{0,39})\/([a-z][a-z0-9_-]{0,39})$/;
+
+function windowsTarget(service, account) {
+  const match = WINDOWS_TARGET.exec(`${service}/${account}`);
+  if (!match) {
+    throw new BloomError('STORE_TARGET_INVALID',
+      'The credential store target must be the service and the provider account, lowercase, digits, dashes or underscores.');
+  }
+  return { target: `${service}/${account}`, account: match[2] };
+}
+
+function windowsSpec(mode, target, account) {
+  return {
+    command: 'powershell',
+    args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', WINDOWS_HELPER, mode, target, account]
+  };
+}
+
+/** The commands one platform's store speaks. `read` exists for the provider adapter only.
+ * `runner` executes a spec and is injectable, so the tests stub the child process. */
+export function storeTool(platform = osPlatform(), runner = spawnSync) {
   if (platform === 'darwin') {
     return {
       platform: 'darwin',
+      runner,
       add: (service, account) => ({ command: 'security', args: ['add-generic-password', '-s', service, '-a', account, '-w'] }),
       presence: (service, account) => ({ command: 'security', args: ['find-generic-password', '-s', service, '-a', account] }),
       read: (service, account) => ({ command: 'security', args: ['find-generic-password', '-s', service, '-a', account, '-w'] })
@@ -22,15 +50,34 @@ export function storeTool(platform = osPlatform()) {
   if (platform === 'linux') {
     return {
       platform: 'linux',
+      runner,
       add: (service, account) => ({ command: 'secret-tool', args: ['store', '--label=bloom model key', 'service', service, 'account', account] }),
       presence: (service, account) => ({ command: 'secret-tool', args: ['lookup', 'service', service, 'account', account] }),
       read: (service, account) => ({ command: 'secret-tool', args: ['lookup', 'service', service, 'account', account] })
     };
   }
-  return { platform: 'none' };
+  if (platform === 'win32') {
+    return {
+      platform: 'win32',
+      runner,
+      add: (service, account) => {
+        const { target, account: user } = windowsTarget(service, account);
+        return windowsSpec('write', target, user);
+      },
+      presence: (service, account) => {
+        const { target, account: user } = windowsTarget(service, account);
+        return windowsSpec('presence', target, user);
+      },
+      read: (service, account) => {
+        const { target, account: user } = windowsTarget(service, account);
+        return windowsSpec('read', target, user);
+      }
+    };
+  }
+  return { platform: 'none', runner };
 }
 
-const spawn = (spec, options) => spawnSync(spec.command, spec.args, options);
+const run = (tool, spec, options) => tool.runner(spec.command, spec.args, options);
 
 /**
  * Run the store's own prompt so the person types the key into the operating system's
@@ -41,7 +88,7 @@ export function storeKeyInteractively({ tool, service, account, stdio = 'inherit
   if (!tool || tool.platform === 'none') {
     return { ok: false, reason: 'This platform has no credential store adapter yet; use the environment variable named in the config file.' };
   }
-  const result = spawn(tool.add(service, account), { stdio, env: process.env });
+  const result = run(tool, tool.add(service, account), { stdio, env: process.env });
   return { ok: result.status === 0, reason: result.status === 0 ? undefined : 'The store refused the key; nothing was saved.' };
 }
 
@@ -53,7 +100,7 @@ export function storeKeyInteractively({ tool, service, account, stdio = 'inherit
  */
 export function keyPresent({ tool, service, account }) {
   if (!tool || tool.platform === 'none') return { present: false, detail: 'no store adapter on this platform' };
-  const result = spawn(tool.presence(service, account), { stdio: 'ignore', env: process.env });
+  const result = run(tool, tool.presence(service, account), { stdio: 'ignore', env: process.env });
   return { present: result.status === 0, detail: result.status === 0 ? 'present' : 'absent' };
 }
 
@@ -65,7 +112,7 @@ export function keyPresent({ tool, service, account }) {
  */
 export function readKeyValue({ tool, service, account }) {
   if (!tool || tool.platform === 'none') return undefined;
-  const result = spawn(tool.read(service, account), { encoding: 'utf8', env: process.env });
+  const result = run(tool, tool.read(service, account), { encoding: 'utf8', env: process.env });
   if (result.status !== 0) return undefined;
   const value = (result.stdout ?? '').trim();
   return value ? value : undefined;

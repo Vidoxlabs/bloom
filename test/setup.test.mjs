@@ -322,7 +322,7 @@ test('an own-key route offers no store where the platform has no adapter', async
   const feed = feeder(['first', base, 'fixture-backend']);
   await configureRoutes({
     answers: { 'model-routes': ['api-key'] }, input: feed.input, output: feed.output,
-    directory, tool: storeTool('win32')
+    directory, tool: storeTool('freebsd')
   });
   const config = JSON.parse(readFileSync(join(directory, 'config.json'), 'utf8'));
   assert.equal(config.providers.first.apiKeyEnv, 'BLOOM_FIRST_KEY');
@@ -331,5 +331,32 @@ test('an own-key route offers no store where the platform has no adapter', async
   assert.match(copy, /BLOOM_FIRST_KEY/);
   assert.match(copy, /environment variable/, 'the copy says where the key comes from and why');
   assert.doesNotMatch(copy, /credential store now\?/, 'the store offer is absent without an adapter');
+  assert.equal(feed.remaining(), 0);
+});
+
+test('an own-key route offers the store on Windows now that the adapter exists', async t => {
+  const directory = tempDirectory(t);
+  const feed = feeder(['1', 'first', base, 'fixture-backend']);
+  const calls = [];
+  const runner = (command, args, options) => {
+    calls.push({ command, args, options });
+    return { status: 0, stdout: '' };
+  };
+  await configureRoutes({
+    answers: { 'model-routes': ['api-key'] }, input: feed.input, output: feed.output,
+    directory, tool: storeTool('win32', runner)
+  });
+  const config = JSON.parse(readFileSync(join(directory, 'config.json'), 'utf8'));
+  assert.deepEqual(config.providers.first.apiKeyRef, { store: 'os', service: 'bloom', account: 'first' });
+  assert.equal(config.providers.first.apiKeyEnv, undefined, 'the store is the route, not an environment name');
+  assert.equal(calls.length, 2, 'the store write and the presence check');
+  for (const call of calls) {
+    assert.equal(call.command, 'powershell');
+    assert.deepEqual(call.args.slice(5), (call.args[5] === 'write' ? ['write', 'bloom/first', 'first'] : ['presence', 'bloom/first', 'first']),
+      'the argument vector carries the mode, the target and the account, and nothing else');
+  }
+  const copy = feed.outputLines.join('\n');
+  assert.match(copy, /credential store now\?/, 'the store is offered');
+  assert.match(copy, /The key is in the store/, 'the presence check confirmed it');
   assert.equal(feed.remaining(), 0);
 });

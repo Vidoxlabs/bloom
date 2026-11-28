@@ -174,16 +174,19 @@ with the product decisions of 2026-11-25.
 
 ## Evidence
 
-- `npm test`: 190 tests pass on this branch (166 at `CAP-22.1`, 177 at `CAP-22.2`, 184 at
-  `CAP-22.3`, 185 at `CAP-22.4`; `CAP-22.5` adds the provider-name, route-kind and
-  adapter-gating cases). `npm run test:network` passes. The real-session suites complete
+- `npm test`: 196 tests on this branch, 195 passing and one synthetic round trip that
+  runs only on the Windows CI runner (166 at `CAP-22.1`, 177 at `CAP-22.2`, 184 at
+  `CAP-22.3`, 185 at `CAP-22.4`, 190 at `CAP-22.5`; `CAP-22.6` adds the adapter cases).
+  `npm run test:network` passes. The real-session suites complete
   setup in their fixtures first, because real sessions now refuse to start without it; the
   recorded byte-stable session fixture regenerates with the card's setting line.
 - `npm run smoke`: the whole path in one command, observed locally in 0.31 seconds with
   no secret read or sent and no network beyond the loopback server the script itself
   starts; CI runs it on every desktop after the test suite. The store tests run against a stubbed store command
-  on PATH, under each store command name, and are skipped on Windows, where the adapter is
-  the typed `none` and readiness names the environment alternative.
+  on PATH, under each store command name, and the POSIX-command suites are skipped on
+  Windows; the Windows adapter's unit tests run everywhere through an injected runner,
+  and the real Windows store is exercised only on the CI runner, by one synthetic value
+  that is removed afterwards.
 - The standing-rule case at level 5 runs fixture executables the test writes itself onto
   the runtime's fixed search path, so it passes wherever Node and npm are installed, on a
   search path that holds only the Node install directory, and when the file runs alone.
@@ -204,6 +207,13 @@ with the product decisions of 2026-11-25.
 
 ## Changes
 
+- `2026-11-28`: Land `CAP-22.6`: the Windows credential store adapter. A helper child
+  process prompts through the window's own hidden input and writes a generic credential
+  through the Windows credential API, so the value never rides a command line; presence
+  prints nothing, the read exists for the provider adapter only, the target name is the
+  closed reference shape, and setup offers the store on Windows because the adapter
+  exists. The unit tests stub the runner; one synthetic round trip runs on the CI runner
+  only (CAP-22, bloom#28).
 - `2026-11-28`: Land `CAP-22.5`: the three review findings from the `CAP-22.2` merge, each
   held by a test that failed first (the closed provider-name shape shared with the config
   reader, the store offer only where the platform has an adapter with the environment

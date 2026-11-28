@@ -618,6 +618,12 @@
           "title": "The credential-store review findings: a closed provider-name shape, the store offer only where an adapter exists, the doctor's key row by route kind, and the standing-rule case independent of the Node install",
           "milestone": "M3",
           "status": "landed"
+        },
+        {
+          "id": "CAP-22.6",
+          "title": "The Windows credential store adapter: a helper child process that prompts through the window's own hidden input and writes through the Windows credential API",
+          "milestone": "M3",
+          "status": "landed"
         }
       ],
       "toolIds": [],
