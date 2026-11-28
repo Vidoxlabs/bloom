@@ -178,7 +178,7 @@ test('the command containment still refuses what the gate allowed', async t => {
   await opened.close();
 });
 
-test('a standing rule the person wrote covers one exact command at level 5', async t => {
+test('a standing rule the person wrote covers one exact command at level 5', { skip: process.platform === 'win32' ? 'commands that need a shell are refused on this platform, so no command can be covered' : false }, async t => {
   const directory = tempDirectory(t);
   const workspace = copyDemoRepo(join(directory, 'workspace'));
   const replies = [
