@@ -605,7 +605,7 @@
           "id": "CAP-22.3",
           "title": "Sessions gated on completed setup and the chosen autonomy level, with every question naming its setting",
           "milestone": "M3",
-          "status": "proposed"
+          "status": "landed"
         },
         {
           "id": "CAP-22.4",
@@ -620,11 +620,13 @@
       ],
       "tests": [
         "test/setup.test.mjs",
-        "test/credential-store.test.mjs"
+        "test/credential-store.test.mjs",
+        "test/session-gate.test.mjs"
       ],
       "prs": [
         "bloom#22",
-        "bloom#23"
+        "bloom#23",
+        "bloom#24"
       ],
       "commits": [],
       "adr": [],

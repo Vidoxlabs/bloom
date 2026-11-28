@@ -115,6 +115,16 @@ And in `test/credential-store.test.mjs` (the store slice, `CAP-22.2`):
 - `the doctor reports the key store by presence, never a value`
 - `a coding session keeps the key out of the event store and the export`
 
+And in `test/session-gate.test.mjs` (the gate slice, `CAP-22.3`):
+
+- `every level enforces the design brief table over reads, writes, and commands` (levels 1 to 5)
+- `the approval card quotes the setting and its change path`
+- `always-allow writes the per-class override and the next call runs on its own`
+- `headless honours the level and the approve flag can only narrow it`
+- `the command containment still refuses what the gate allowed`
+- `chat and run refuse a real session without completed setup, and the demo is exempt`
+- `the web workspace refuses real turns without completed setup`
+
 ## Slices
 
 - `CAP-22.1` (`bloom`, milestone `M3`, status `landed`): the scripted first-run setup, the
@@ -122,8 +132,10 @@ And in `test/credential-store.test.mjs` (the store slice, `CAP-22.2`):
 - `CAP-22.2` (`bloom`, milestone `M3`, status `landed`): model keys in the operating
   system's credential store, read at call time only, with presence checks that never read
   the value and an environment name that keeps winning for CI and headless runs.
-- `CAP-22.3` (`bloom`, milestone `M3`, status `proposed`): sessions gated on completed setup
-  and the chosen autonomy level, with every question naming its setting.
+- `CAP-22.3` (`bloom`, milestone `M3`, status `landed`): sessions gated on completed setup
+  and the chosen autonomy level, with every question naming its setting; the coding loop's
+  gate calls seed's `decide`, commands classify upward to external, the headless flag can
+  only narrow, and the web workspace refuses real turns without completed setup.
 - `CAP-22.4` (`bloom`, milestone `M3`, status `proposed`): the secret-free end-to-end smoke
   in CI.
 
@@ -155,8 +167,11 @@ with the product decisions of 2026-11-25.
 
 ## Evidence
 
-- `npm test`: 177 tests pass on this branch (166 at `CAP-22.1`; +11 for the store slice),
-  and `npm run test:network` passes. The store tests run against a stubbed store command
+- `npm test`: 184 tests pass on this branch (166 at `CAP-22.1`, 177 at `CAP-22.2`; +7 for
+  the gate slice, one per acceptance test above), and `npm run test:network` passes. The
+  real-session suites complete setup in their fixtures first, because real sessions now
+  refuse to start without it; the recorded byte-stable session fixture regenerates with
+  the card's setting line. The store tests run against a stubbed store command
   on PATH, under each store command name, and are skipped on Windows, where the adapter is
   the typed `none` and readiness names the environment alternative.
 - The no-default rule is held by the flow (invalid input re-asks, never defaults), the
@@ -171,6 +186,10 @@ with the product decisions of 2026-11-25.
 
 ## Changes
 
+- `2026-11-28`: Land `CAP-22.3`: sessions gated on completed setup, the coding loop's
+  approval gate calling seed's `decide` over the five action classes, cards that quote
+  their setting and offer the per-class override, the headless flag that only narrows, and
+  the web workspace reading the same readiness (CAP-22, bloom#24).
 - `2026-11-28`: Land `CAP-22.2`: the OS credential store for own-key routes, the call-time
   read in the provider adapter, presence checks for readiness and the doctor, and the
   local-model endpoint prompt into the private config (CAP-22, bloom#23).

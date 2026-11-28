@@ -127,3 +127,22 @@ export function readPolicy(directory) {
 export function setupIds() {
   return { policyId: shortId('policy'), confirmationId: shortId('confirm') };
 }
+
+/**
+ * "Always allow for this kind": write one per-class override into the saved policy, at the
+ * level the table names for that class, and return the updated policy. The credential
+ * class never reaches here; it asks at every level and nothing widens it.
+ * @param {{ directory: string, actionClass: 'read' | 'write' | 'external' | 'spend', level: number }} input
+ */
+export function allowClass({ directory, actionClass, level }) {
+  const policy = readPolicy(directory);
+  if (!policy || !checkAutonomyPolicy(policy).ok) {
+    throw new BloomError('POLICY_INVALID', 'The saved autonomy policy cannot be changed; run bloom setup again.');
+  }
+  const updated = autonomyPolicy({
+    ...policy,
+    overrides: { ...policy.overrides, [actionClass]: level }
+  });
+  writeJson(directory, POLICY_FILE, updated);
+  return updated;
+}
