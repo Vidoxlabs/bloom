@@ -85,13 +85,13 @@ call that runs resets it. A second failure stops the turn as `malformed`, and
 nothing malformed runs. A reply the model did not finish (`complete: false`)
 counts as malformed. `run.answer.create` ends the turn with `turn.finished`.
 
-Read tools run without a prompt. `workspace.file.write`, `workspace.file.update`
-and `workspace.shell.execute` raise `permission.requested` first, showing the
-full content, the edit, or the command with every argument verbatim. A
-rejection never executes, and the model is told "denied by owner". "Allow this
-exact call for the session" binds the tool ID plus a SHA-256 digest of the
-arguments, and is never offered for `workspace.shell.execute`. A headless run
-refuses every write and command without asking.
+The saved autonomy policy determines which tools need approval. An interactive
+request raises `permission.requested` and shows the full content, the edit, or the
+command with every argument verbatim. A rejection never executes, and the model is
+told "denied by owner". "Allow this exact call for the session" binds the tool ID plus
+a SHA-256 digest of the arguments. That option is unavailable for shell commands.
+A headless run refuses actions that require approval, except that `--approve-policy
+allow-read` admits eligible reads directly and records `headless-allow-read` in the trace.
 
 The client streams when it passes a delta callback: `stream: true`, with the
 server-sent events read into `assistant.delta` as they arrive. A reply is
@@ -242,6 +242,7 @@ The portable suite exercises the budgets, group handoffs, review hold, restart, 
 
 ## Changes
 
+- 2026-11-29: Record headless read grants directly in the trace (CAP-22, follow-up to bloom#24).
 - 2026-11-24: Run the deterministic coding smoke dataset with `bloom eval --smoke`, which emits case and report events and makes no network call (CAP-14, bloom#16).
 - 2026-11-24: Compare resolved Git metadata paths on Windows and verify the Git command fixture with portable repository configuration (CAP-04, bloom#5).
 

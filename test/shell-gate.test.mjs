@@ -18,9 +18,13 @@ const NOT_FOUND = 'The allowed command was not found on the fixed search path.';
 // A probe that leaves a marker file when it runs, so a refusal can prove nothing ran.
 const probe = "import { writeFileSync } from 'node:fs'; writeFileSync('ran.txt', JSON.stringify(process.argv.slice(2)));\n";
 
+const removeOptions = process.platform === 'win32'
+  ? { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }
+  : { recursive: true, force: true };
+
 async function fixture(t, options = {}) {
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'bloom-gate-')));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  t.after(() => rm(directory, removeOptions));
   const root = join(directory, 'workspace');
   const outside = join(directory, 'other');
   await Promise.all([mkdir(root), mkdir(outside)]);
@@ -67,7 +71,7 @@ test('shell-resolves-commands-against-a-fixed-path', async t => {
   // A workspace entry and relative entries in the search path are ignored, so a planted
   // executable named like an allowed command never runs in its place.
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'bloom-gate-')));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  t.after(() => rm(directory, removeOptions));
   const root = join(directory, 'workspace');
   await mkdir(root);
   await writeFile(join(root, 'probe.mjs'), probe);

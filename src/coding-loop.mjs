@@ -300,20 +300,17 @@ export function createCodingRuntime({
       const policyAsk = decision.decision === 'ask';
       const needsApproval = cloud || policyAsk;
 
-      if (needsApproval) {
-        if (headless) {
-          // Headless can ask nobody. The --approve-policy flag can only narrow: it may
-          // grant the reads the level would ask about, and nothing else. Anything else
-          // the level asks about is refused, and the run says so.
-          if (actionClass === 'read' && headlessApprove === 'allow-read') {
-            approval = 'headless-allow-read';
-          } else {
-            finishRow('refused', { durationMs: elapsed(toolStarted), approval: 'headless' });
-            steps.push({ reply, observation: `${DENIED}: this run is headless, and your autonomy setting asks before ${actionClass === 'read' ? 'reads' : actionClass === 'write' ? 'writes' : 'commands'}. Nothing ran.` });
-            repairs = 0;
-            continue;
-          }
+      if (needsApproval && headless) {
+        // This flag grants reads that would ask and refuses everything else that would ask.
+        if (actionClass === 'read' && headlessApprove === 'allow-read') {
+          approval = 'headless-allow-read';
+        } else {
+          finishRow('refused', { durationMs: elapsed(toolStarted), approval: 'headless' });
+          steps.push({ reply, observation: `${DENIED}: this run is headless, and your autonomy setting asks before ${actionClass === 'read' ? 'reads' : actionClass === 'write' ? 'writes' : 'commands'}. Nothing ran.` });
+          repairs = 0;
+          continue;
         }
+      } else if (needsApproval) {
         if (toolId === SHELL) {
           try {
             await tools.checkCommand(args);

@@ -225,9 +225,9 @@ export async function setupCommand(directory, values, { stdin, stdout }) {
   }
   const { policyId, confirmationId } = setupIds();
   const routes = routesFromAnswers(stepsById, answers);
-  const useTemplate = template && answers['first-agent'] !== 'blank' ? template : null;
   const definition = buildDefinition({
-    template: useTemplate,
+    template,
+    firstAgentKind: answers['first-agent'],
     identity,
     workflowStyle: answers['workflow-style'],
     autonomy: level,

@@ -141,14 +141,15 @@
         "bloom#4",
         "bloom#5",
         "bloom#8",
-        "bloom#9"
+        "bloom#9",
+        "bloom#32"
       ],
       "commits": [],
       "adr": [
         "docs/adr/0002-family-peer-imports.md"
       ],
       "decision": null,
-      "updated": "2026-11-24"
+      "updated": "2026-11-29"
     },
     {
       "id": "CAP-05",
@@ -591,7 +592,7 @@
       "slices": [
         {
           "id": "CAP-22.1",
-          "title": "The scripted first-run setup in the terminal, with answers and template modes, the three stored records, and typed readiness",
+          "title": "Scripted first-run setup with matching-kind templates, answers files, stored records, and typed readiness",
           "milestone": "M3",
           "status": "landed"
         },
@@ -603,7 +604,7 @@
         },
         {
           "id": "CAP-22.3",
-          "title": "Sessions gated on completed setup and the chosen autonomy level, with every question naming its setting",
+          "title": "Sessions gated on completed setup and the chosen autonomy level, with traceable headless read grants",
           "milestone": "M3",
           "status": "landed"
         },
@@ -640,19 +641,23 @@
         "test/credential-store.test.mjs",
         "test/session-gate.test.mjs",
         "test/setup.test.mjs",
-        "test/web-first-run.test.mjs"
+        "test/web-first-run.test.mjs",
+        "test/coding-loop.test.mjs",
+        "test/cli-coding.test.mjs",
+        "test/locked-git-pins.test.mjs"
       ],
       "prs": [
         "bloom#22",
         "bloom#23",
         "bloom#24",
         "bloom#25",
-        "bloom#26"
+        "bloom#26",
+        "bloom#27"
       ],
       "commits": [],
       "adr": [],
       "decision": null,
-      "updated": "2026-11-28"
+      "updated": "2026-11-29"
     }
   ]
 }
