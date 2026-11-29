@@ -12,7 +12,11 @@ jobs:
         with:
           node-version: '22.13.1'
       - run: node scripts/check-locked-git-pins.mjs
-      - run: npm ci
+      - name: Install from the committed lockfile
+        run: |
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0="url.${GITHUB_SERVER_URL}/.insteadOf" \
+          GIT_CONFIG_VALUE_0="ssh://git@${GITHUB_SERVER_URL#*://}/" npm ci
       - run: git diff --exit-code -- package-lock.json
   portable:
     strategy:
