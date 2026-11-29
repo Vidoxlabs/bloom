@@ -136,6 +136,8 @@ command, finishing in under a second locally.
 
 ## Slices
 
+- `CAP-22.8` (`bloom`, milestone `M3`, status `landed`): chat-first startup and the advanced setup entry point (bloom#39).
+
 - `CAP-22.1` (`bloom`, milestone `M3`, status `landed`): the scripted first-run setup, the
   answers and template modes, the three stored records, and typed readiness.
 - `CAP-22.2` (`bloom`, milestone `M3`, status `landed`): model keys in the operating
