@@ -144,13 +144,54 @@ test('a template that fits seed pre-fills the first agent and passes its tool sc
   assert.equal(result.identity.displayName, 'Planner', 'Enter keeps the template\'s words');
   const { policyId, confirmationId } = setupIds();
   const definition = buildDefinition({
-    template, identity: result.identity, workflowStyle: result.answers['workflow-style'],
+    template, firstAgentKind: result.answers['first-agent'], identity: result.identity, workflowStyle: result.answers['workflow-style'],
     autonomy: result.answers.autonomy, routes: routesFromAnswers(stepsById, result.answers),
     policyId, confirmationId
   });
   assert.equal(checkAgentDefinition(definition).ok, true);
   assert.deepEqual([...definition.toolScope], ['docs.read', 'docs.write']);
   assert.equal(definition.fromTemplate, 'planner');
+});
+
+test('the setup command only copies template settings for the chosen first-agent kind', async t => {
+  const template = {
+    kind: 'agent.template', schema: 1, template: 'planner',
+    displayName: 'Planner', character: 'Thinks in steps', job: 'Plans the work',
+    workflowStyle: 'simple', autonomy: 'chosen-in-setup',
+    modelRoutes: [{ kind: 'subscription', label: 'Use a subscription I already have' }],
+    toolScope: ['docs.read', 'docs.write'], instructions: ['Ask before big steps.']
+  };
+  const { answers } = JSON.parse(readFileSync(fixture, 'utf8'));
+  const identityKeys = ['first-agent-name', 'first-agent-character', 'first-agent-job'];
+  const choices = stepsById.get('first-agent').choices;
+
+  for (const mode of ['interactive', 'answers']) {
+    for (const kind of ['planner', 'builder', 'blank']) {
+      await t.test(`${mode}: ${kind}`, child => {
+        const directory = tempDirectory(child);
+        const templatePath = join(directory, 'template.json');
+        const answersPath = join(directory, 'answers.json');
+        writeFileSync(templatePath, JSON.stringify(template));
+        writeFileSync(answersPath, JSON.stringify({ answers: { ...answers, 'first-agent': kind } }));
+        const matching = kind === template.template;
+        const selection = String(choices.findIndex(choice => choice.value === kind) + 1);
+        const lines = ['1', '1', ...fullPass.slice(2, 6), selection,
+          ...(matching ? ['', '', ''] : identityKeys.map(key => answers[key])), '1', ''];
+        const run = spawnSync(process.execPath, [bin, 'setup', '--data-dir', directory, '--template', templatePath,
+          ...(mode === 'answers' ? ['--answers', answersPath] : [])],
+        { encoding: 'utf8', timeout: 20_000, input: mode === 'interactive' ? lines.join('\n') : undefined });
+
+        assert.equal(run.status, 0, run.error?.message ?? run.stderr);
+        const definition = readDefinition(directory);
+        assert.equal(definition.displayName, matching && mode === 'interactive' ? template.displayName : answers['first-agent-name']);
+        assert.deepEqual({ from: definition.fromTemplate, tools: definition.toolScope, instructions: definition.instructions }, {
+          from: matching ? kind : null,
+          tools: matching ? template.toolScope : [],
+          instructions: matching ? template.instructions : []
+        });
+      });
+    }
+  }
 });
 
 test('a template outside seed\'s contract is refused with its reasons', async () => {

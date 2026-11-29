@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { agentDefinition, autonomyPolicy, checkAgentDefinition, checkAutonomyPolicy } from '@vidoxlabs/seed';
 
 import { BloomError } from '../errors.mjs';
+import { matchesFirstAgentTemplate } from './flow.mjs';
 
 export const ANSWERS_FILE = 'setup.answers.json';
 export const POLICY_FILE = 'autonomy.policy.json';
@@ -48,24 +49,25 @@ export function buildAnswers({ script, digest, answers, definition }) {
 
 /**
  * The agent definition from the person's answers, in seed's closed shape.
- * @param {{ template: any, identity: { displayName: string, character: string, job: string },
+ * @param {{ template: any, firstAgentKind?: string, identity: { displayName: string, character: string, job: string },
  *   workflowStyle: string, autonomy: number, routes: Array<{ kind: string, label: string }>,
  *   policyId: string, confirmationId: string }} input
  */
-export function buildDefinition({ template, identity, workflowStyle, autonomy, routes, policyId, confirmationId }) {
+export function buildDefinition({ template, firstAgentKind, identity, workflowStyle, autonomy, routes, policyId, confirmationId }) {
+  const source = matchesFirstAgentTemplate(template, firstAgentKind) ? template : null;
   const definition = {
     kind: 'agent.definition',
     schema: 1,
     id: shortId('agent'),
-    fromTemplate: template ? template.template ?? null : null,
+    fromTemplate: source?.template ?? null,
     displayName: identity.displayName,
     character: identity.character,
     job: identity.job,
     workflowStyle,
     autonomy: { policy: policyId },
     modelRoutes: routes,
-    toolScope: template?.toolScope ?? [],
-    instructions: template?.instructions ?? [],
+    toolScope: source?.toolScope ?? [],
+    instructions: source?.instructions ?? [],
     ownerConfirmation: { confirmation: confirmationId },
   };
   const { ok, errors } = checkAgentDefinition(definition);
