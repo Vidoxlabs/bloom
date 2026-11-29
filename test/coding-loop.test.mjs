@@ -100,7 +100,12 @@ test('demo-session-export-is-byte-stable', async t => {
   assert.equal(texts[0], texts[1]);
   assert.doesNotMatch(texts[0], /bloom-loop-|[/\\]tmp[/\\]|[/\\]var[/\\]folders/);
   if (process.env.BLOOM_UPDATE_FIXTURES === '1') writeFileSync(fixtureFile, texts[0]);
-  assert.equal(texts[0], readFileSync(fixtureFile, 'utf8'));
+  const fixture = readFileSync(fixtureFile, 'utf8');
+  const { seedPin: fixturePin } = JSON.parse(fixture.split('\n', 1)[0]);
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const expectedPin = pkg.dependencies['@vidoxlabs/seed'].split('#').at(-1);
+  const expected = fixture.replace(`"seedPin":"${fixturePin}"`, `"seedPin":"${expectedPin}"`);
+  assert.equal(texts[0], expected);
 });
 
 test('coding-loop-finishes-via-run-answer-create', async t => {

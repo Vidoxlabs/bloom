@@ -33,6 +33,7 @@ Earlier history lives in git history and [docs/architecture.md](architecture.md)
 
 ### Fixed
 
+- Check exact Git dependency revisions and perform a locked install in CI to catch the drift corrected in bloom #27 (CAP-22, bloom#27).
 - Check Windows metadata paths against the resolved `.git` directory and use Git to configure the command gate test repository (CAP-04, bloom#5).
 - Close the coding-loop test store before deleting its temp tree, and keep fixtures as LF, so Windows CI no longer fails on EBUSY unlinks or CRLF session exports (CAP-04, bloom#5).
 - Close the web coding-loop store before deleting its temp tree, and accept CRLF in live-test runbook fences (CAP-04, bloom#8).

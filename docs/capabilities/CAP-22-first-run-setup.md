@@ -176,9 +176,10 @@ with the product decisions of 2026-11-25.
 
 ## Evidence
 
-- `CAP-22.1`: `test/setup.test.mjs` exercises the setup command in both modes. Matching
-  kinds retain template settings. A different kind or a blank agent saves an empty tool
-  scope and instruction list with no template provenance.
+- `CAP-22.1`: `test/setup.test.mjs` exercises the three public Vivarium templates in both
+  setup modes. Matching kinds retain template settings. A different kind or a blank agent
+  saves an empty tool scope and instruction list with no template provenance.
+- `test/locked-git-pins.test.mjs` rejects the historical seed lock drift from bloom#22 and a stale revision with the same version. Verify Bloom compares exact Git revisions and uses `npm ci` to verify the setup and workspace dependencies in the committed lockfile.
 - At `CAP-22.6`, `npm test` recorded 196 tests, 195 passing and one synthetic round trip that
   runs only on the Windows CI runner (166 at `CAP-22.1`, 177 at `CAP-22.2`, 184 at
   `CAP-22.3`, 185 at `CAP-22.4`, 190 at `CAP-22.5`; `CAP-22.6` adds the adapter cases).
@@ -214,6 +215,7 @@ with the product decisions of 2026-11-25.
 
 - `2026-11-29`: Apply a template only to the selected first-agent kind in interactive
   setup and answers-file setup (CAP-22, follow-up to bloom#22).
+- `2026-11-29`: Verify the committed dependency pins and lockfile used by first-run setup, following the lock repair in bloom#27 (CAP-22).
 - `2026-11-28`: Land `CAP-22.6`: the Windows credential store adapter. A helper child
   process prompts through the window's own hidden input and writes a generic credential
   through the Windows credential API, so the value never rides a command line; presence
