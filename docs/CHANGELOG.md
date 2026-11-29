@@ -34,6 +34,7 @@ Earlier history lives in git history and [docs/architecture.md](architecture.md)
 
 ### Fixed
 
+- Show the web setup welcome once. Submitting an answer appends its new lines, and reloading the page restores the full transcript (CAP-22, bloom#29).
 - Record headless read grants as `headless-allow-read` without requesting permission (CAP-22, bloom#24).
 - Wait for timed-out or aborted workspace shell children to exit before releasing execution and retry Windows temp-directory cleanup, and bound `npm test` with `--test-timeout=60000` (CAP-04, bloom#32).
 - Check exact Git dependency revisions and perform a locked install in CI to catch the drift corrected in bloom #27 (CAP-22, bloom#27).

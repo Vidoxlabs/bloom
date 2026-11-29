@@ -628,7 +628,7 @@
         },
         {
           "id": "CAP-22.7",
-          "title": "The web first-run screen: the same flow module and the same records over the local workspace, with the page never taking a key",
+          "title": "The web first-run screen: shared setup flow and records, resumable transcript, and no key entry on the page",
           "milestone": "M3",
           "status": "landed"
         }

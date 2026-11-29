@@ -20,9 +20,8 @@ import { inspectEndpoint } from '../models.mjs';
  */
 export function createSetupFlowController({ dataDirectory, tool = storeTool() }) {
   const { script, digest, stepsById } = loadSetupScript();
-  let pending = [];
   const rendered = [];
-  const output = (text) => { rendered.push(text); pending.push(text); };
+  const output = (text) => { rendered.push(text); };
 
   let inputResolve = null;
   let notify = null;
@@ -39,12 +38,6 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
   // The flow either asks for its next line or settles; the controller races the two.
   const settled = runSetupFlow({ script, input, output, template: null, existing: null })
     .then((result) => { outcome = { kind: 'done', result }; }, (error) => { outcome = { kind: 'error', error }; });
-
-  const drain = () => {
-    const batch = pending;
-    pending = [];
-    return batch;
-  };
 
   // The one terminal command that runs the operating system's own prompt, for an
   // own-key route where this platform has a store adapter. The page shows it and never
@@ -68,15 +61,16 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
   const answer = async (line) => {
     if (outcome) throw new BloomError('SETUP_FINISHED', 'Setup already finished; reload the page.');
     if (!inputResolve) throw new BloomError('SETUP_NOT_ASKING', 'The setup flow is waiting for the server.');
+    const firstNewLine = rendered.length;
     const resolveInput = inputResolve;
     inputResolve = null;
     const askedAgain = new Promise((fire) => { notify = fire; });
     resolveInput(line === undefined ? null : line);
     await Promise.race([settled, askedAgain]);
-    if (!outcome) return { lines: drain(), done: false };
+    const batch = rendered.slice(firstNewLine);
+    if (!outcome) return { lines: batch, done: false };
     const { kind, result, error } = outcome;
     if (kind === 'error') throw error;
-    const batch = drain();
     if (result === null) return { lines: batch, done: true, lookedAround: true };
     if (!result.finished) return { lines: batch, done: false, lookedAround: true };
     const level = result.answers.autonomy;
@@ -148,7 +142,7 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
     start() {
       // The flow renders its first step before it awaits its first line.
       if (!inputResolve) throw new BloomError('SETUP_FLOW_FAILED', 'The setup flow did not start.');
-      return drain();
+      return rendered.slice();
     },
     /** What the page needs on any load: the first batch on a fresh flow, or everything
      * rendered so far with the state the flow is in, so a reload mid-flow shows the
@@ -161,7 +155,6 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
         if (!result.finished) return { lines: rendered, waiting: false, lookedAround: true };
         return { lines: rendered, waiting: false, finished: true, routes: (result.answers['model-routes'] ?? []) };
       }
-      if (!rendered.length) return { lines: drain(), waiting: true };
       return { lines: rendered, waiting: Boolean(inputResolve) };
     },
     answer,

@@ -155,7 +155,9 @@ test('a page reload mid-flow shows the same conversation instead of failing', as
   const first = controller.page();
   assert.equal(first.waiting, true, 'a fresh flow waits for its first answer');
   assert.ok(first.lines.join('\n').includes('What this is'), 'the first page shows the welcome step');
-  await controller.answer('1');
+  const answer = await controller.answer('1');
+  assert.ok(answer.lines.length, 'the first answer shows the next step');
+  assert.ok(!answer.lines.some((line) => line.includes('What this is')), 'the answer does not repeat the loaded welcome step');
   await controller.answer('3');
   const reload = controller.page();
   assert.ok(reload.waiting, 'the reloaded flow still waits for its next answer');

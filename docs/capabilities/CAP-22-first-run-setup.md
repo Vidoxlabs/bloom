@@ -187,6 +187,8 @@ with the product decisions of 2026-11-25.
   the web first-run cases). `npm run test:network` passes. The real-session suites complete
   setup in their fixtures first, because real sessions now refuse to start without it; the
   recorded byte-stable session fixture regenerates with the card's setting line.
+- The web reload case checks that the first answer omits the welcome step already
+  shown on the page and that a reload still displays the full transcript.
 - `npm run smoke`: the whole path in one command, observed locally in 0.31 seconds with
   no secret read or sent and no network beyond the loopback server the script itself
   starts; CI runs it on every desktop after the test suite. The store tests run against a stubbed store command
@@ -227,7 +229,8 @@ with the product decisions of 2026-11-25.
   preselects nothing (autonomy included), and never takes a key: an own-key route shows
   the one terminal command that runs the operating system's own prompt and the screen
   reports when the key is present; a platform without an adapter names the environment
-  setting (CAP-22, bloom#29).
+  setting. Each submitted answer returns the new lines for that step, and a reload
+  still shows the full transcript (CAP-22, bloom#29).
 - `2026-11-28`: Land `CAP-22.6`: the Windows credential store adapter. A helper child
   process prompts through the window's own hidden input and writes a generic credential
   through the Windows credential API, so the value never rides a command line; presence
