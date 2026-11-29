@@ -20,8 +20,17 @@ export function createWebWorkspace({ dataDirectory, workspace, demo = false, tea
     const state = setupReadiness({ dataDirectory });
     const provider = readTerminalProvider(dataDirectory);
     if (!state.complete) {
-      if (provider && !provider.local && state.answers?.review?.finished === true &&
-          !state.routes.some(route => route.kind === 'api-key' && !route.runnable)) {
+      const routeOnlyReasons = new Set(['no-runnable-route', 'model-route-not-ready']);
+      const isLocal = provider ? provider['local'] : false;
+      const localOnlyCloudRefusal =
+        Boolean(provider) &&
+        !isLocal &&
+        state.answers?.review?.finished === true &&
+        state.reasons.length > 0 &&
+        state.reasons.every(reason => routeOnlyReasons.has(reason.code)) &&
+        state.routes.some(route => route.kind === 'local-model' && !route.runnable) &&
+        !state.routes.some(route => route.kind !== 'local-model' && !route.runnable);
+      if (localOnlyCloudRefusal) {
         throw new BloomError('EGRESS_REFUSED', 'The configured provider is marked cloud, and the web workspace runs local providers only.');
       }
       throw new BloomError('SETUP_INCOMPLETE',
