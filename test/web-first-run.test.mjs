@@ -177,6 +177,33 @@ test('an own-key route rejects cloud endpoints on the web screen, and incomplete
   assert.throws(() => createWebWorkspace({ dataDirectory }), { code: 'SETUP_INCOMPLETE' });
 });
 
+test('a leftover cloud provider opens first-run when setup or non-local route is incomplete, and refuses cloud on completed local-model setup', async t => {
+  const { writeProviderConfig } = await import('../src/cli/config.mjs');
+  const { completeSetup } = await import('./helpers/setup-records.mjs');
+  const writeCloud = (dir) => writeProviderConfig(dir, {
+    name: 'lab',
+    provider: { kind: 'chat-completions', baseURL: base, locality: 'cloud' },
+    models: { aliases: [{ alias: 'default', backendModel: 'fixture-backend', workload: 'code' }], default: 'default' }
+  });
+
+  // 1a. No setup records + leftover cloud config -> SETUP_INCOMPLETE.
+  const noSetupDir = join(tempDirectory(t), 'no-setup');
+  writeCloud(noSetupDir);
+  assert.throws(() => createWebWorkspace({ dataDirectory: noSetupDir }), { code: 'SETUP_INCOMPLETE' });
+
+  // 1b. Subscription-only route (not runnable yet) + leftover cloud config -> SETUP_INCOMPLETE.
+  const subscriptionDir = join(tempDirectory(t), 'subscription-plus-cloud');
+  completeSetup(subscriptionDir, { routes: ['subscription'] });
+  writeCloud(subscriptionDir);
+  assert.throws(() => createWebWorkspace({ dataDirectory: subscriptionDir }), { code: 'SETUP_INCOMPLETE' });
+
+  // 2. Completed local-model setup + cloud config -> EGRESS_REFUSED.
+  const localDir = join(tempDirectory(t), 'local-plus-cloud');
+  completeSetup(localDir, { routes: ['local-model'] });
+  writeCloud(localDir);
+  assert.throws(() => createWebWorkspace({ dataDirectory: localDir }), { code: 'EGRESS_REFUSED' });
+});
+
 test('a page reload mid-flow shows the same conversation instead of failing', async t => {
   const directory = tempDirectory(t);
   const controller = createSetupFlowController({ dataDirectory: join(directory, 'data') });

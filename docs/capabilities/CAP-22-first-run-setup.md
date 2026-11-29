@@ -225,6 +225,7 @@ with the product decisions of 2026-11-25.
 
 ## Changes
 
+- `2026-11-29`: Ensure `createWebWorkspace` opens first-run (`SETUP_INCOMPLETE`) rather than `EGRESS_REFUSED` when a leftover cloud provider is present with unfinished setup or a non-runnable non-local route (such as `subscription`), while preserving `EGRESS_REFUSED` for a completed `local-model` setup with a cloud config (CAP-22, follow-up to bloom#29).
 - `2026-11-29`: Apply a template only to the selected first-agent kind in interactive
   setup and answers-file setup (CAP-22, follow-up to bloom#22).
 - `2026-11-29`: Verify the committed dependency pins and lockfile used by first-run setup, following the lock repair in bloom#27 (CAP-22).

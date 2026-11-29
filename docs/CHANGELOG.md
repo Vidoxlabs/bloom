@@ -34,6 +34,7 @@ Earlier history lives in git history and [docs/architecture.md](architecture.md)
 
 ### Fixed
 
+- Open first-run setup (`SETUP_INCOMPLETE`) when a leftover cloud provider is present and setup has not completed a local-model route (including unfinished or non-runnable subscription setups), while keeping `EGRESS_REFUSED` for completed local-model setups configured with a cloud provider (CAP-22, bloom#29).
 - Show the web setup welcome once. Submitting an answer appends its new lines, and reloading the page restores the full transcript (CAP-22, bloom#29).
 - Resume model configuration after a web setup reload and keep the current choices available when an answer is rejected, and close web first-run test stores and HTTP servers before deleting temp directories on Windows (CAP-22, bloom#29).
 - Record headless read grants as `headless-allow-read` without requesting permission (CAP-22, bloom#24).
