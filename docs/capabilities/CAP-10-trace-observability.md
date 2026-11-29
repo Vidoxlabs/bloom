@@ -74,7 +74,7 @@ None. This capability introduces no tool IDs.
 - Streaming traces to a remote observability backend or loading external scripts/styles in HTML exports.
 - Estimating missing token counts or fabricating monetary cost savings.
 
-## Family rules and conflicts
+## Shared rules and conflicts
 
 - Zero new runtime dependencies: terminal renderer and HTML export use Node.js built-ins and Bloom's self-hosted Nocturne CSS snapshot.
 - Renderers are strictly read-only consumers of the event stream.

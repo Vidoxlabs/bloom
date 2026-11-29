@@ -73,7 +73,7 @@ Bloom needs repeatable, deterministic evaluation over coding and team workflows 
 - Allowing an ungrounded model judge to override failing deterministic assertions.
 - Mutating the user's real workspace during evaluation (cases run in isolated temporary copies).
 
-## Family rules and conflicts
+## Shared rules and conflicts
 
 - Model test doubles belong in `seed` (`CAP-14.1`); eval execution belongs in `bloom` (`CAP-14.2`, `CAP-14.3`); consistency probes belong in `trellis` (`CAP-14.4`) without importing `bloom`.
 - Smoke evaluation (`M5`, `P5`) stays decoupled from the full suite (`M8`, `Later`) so `P5` ships early and reliably.

@@ -157,7 +157,7 @@ command, finishing in under a second locally.
 - A second agent, agent editing, or settings screens: the records are the start of those,
   not those.
 
-## Family rules and conflicts
+## Shared rules and conflicts
 
 - **No default autonomy.** The flow, the answers mode, and the records never fill a level;
   a missing level is a typed refusal (umbrella ADR-0003).

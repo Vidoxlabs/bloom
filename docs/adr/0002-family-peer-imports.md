@@ -1,11 +1,11 @@
-# ADR 0002: Adopt pinned family peers
+# ADR 0002: Adopt pinned peer systems
 
 - Status: Accepted
 - Date: 2026-11-24
 
 ## Context
 
-Bloom composes the family's contracts and implementations. Drosera owns tool
+Bloom composes the systems' contracts and implementations. Drosera owns tool
 faces, Capillary owns retrieval and packing, and Aestivation owns plan admission
 and review. Each peer ships without runtime dependencies.
 
