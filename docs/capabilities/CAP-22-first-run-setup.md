@@ -233,6 +233,8 @@ with the product decisions of 2026-11-25.
   registered corpus). The slice is built against the umbrella's published setup script and
   seed's merged contracts; the corpus reconciliation stays open.
 
+- `CAP-22.10`: `test/videsign-alignment.test.mjs` audits workspace style, scripts and markup for inline colors. `checks/browser.mjs` exercises keyboard navigation, focus, approval, both themes and transcript reload with the scripted adapter.
+
 ## Changes
 
 - `2026-11-29`: Add conversational Guide personalization, explicit workspace safety selector, `bloom setup --own-key` CLI handoff, and Windows CLI shell timeout margin (CAP-22, bloom#40).
@@ -281,3 +283,5 @@ with the product decisions of 2026-11-25.
   modes, the three stored records, and typed readiness, on the moved seed pin (CAP-22,
   bloom#22).
 - `2026-11-28`: Initial capability specification registered (CAP-22, bloom#22).
+
+- `2026-11-29`: Use the brand v1 mark and wordmark in a chat-first workspace, group assistants, files and settings in the rail, and move named approval cards beside the composer (CAP-22.10).

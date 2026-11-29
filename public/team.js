@@ -20,6 +20,8 @@ export function teamView({ $, node, request, error, state }) {
     $('suggestions-heading').hidden = $('suggestions-hint').hidden = true;
     const active = state.session?.adapter === 'team';
     $('team-inspector').hidden = !active;
+    $('shared-desktop-files').hidden = !active;
+    $('files-empty').hidden = active;
     $('recipient-row').hidden = !active;
     $('prompt').placeholder = active ? 'Give your team a task' : 'Tell the agent what to work on';
     renderPersonas();

@@ -643,11 +643,18 @@
           "title": "Personalize an assistant conversationally in Guide chat with explicit autonomy selection and CLI own-key handoff",
           "milestone": "M3",
           "status": "landed"
+        },
+        {
+          "id": "CAP-22.10",
+          "title": "Brand v1 workspace with keyboard navigation and named inline approvals",
+          "milestone": "M3",
+          "status": "landed"
         }
       ],
       "toolIds": [],
       "contracts": [
-        "src/setup/script.mjs"
+        "src/setup/script.mjs",
+        "docs/ui/interface-contract.md"
       ],
       "tests": [
         "test/credential-store.test.mjs",
@@ -657,7 +664,9 @@
         "test/starter-web.test.mjs",
         "test/coding-loop.test.mjs",
         "test/cli-coding.test.mjs",
-        "test/locked-git-pins.test.mjs"
+        "test/locked-git-pins.test.mjs",
+        "test/videsign-alignment.test.mjs",
+        "checks/browser.mjs"
       ],
       "prs": [
         "bloom#22",
