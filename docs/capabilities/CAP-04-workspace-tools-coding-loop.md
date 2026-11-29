@@ -120,6 +120,7 @@ Bloom's coding sessions (`src/harness.mjs`) currently run only the scripted demo
 
 ## Changes
 
+- `2026-11-29`: Wait for timed-out workspace shell children to exit before resolving so Windows test cleanup does not race on `EBUSY`, and add `--test-timeout=60000` to `npm test` (CAP-04, bloom#32).
 - `2026-11-24`: Use native resolved Git metadata paths on Windows and make the command gate fixture portable (CAP-04, bloom#5).
 
 - `2026-11-24`: Harden the command gate (distinct refusal reasons, linked-folder containment, `.git` write refusal, git config overrides, npm network flags, attached short options, `node --run`, allow-only approvals) and record the typed D19 answer (CAP-04, bloom#5).

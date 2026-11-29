@@ -12,9 +12,13 @@ import { workspaceCommandAccess } from '../src/workspace-tools.mjs';
 // Commands run only through the allowlisted gate, with node resolved from its own directory.
 const testCommands = { commands: workspaceCommandAccess, searchPath: dirname(process.execPath) };
 
+const removeOptions = process.platform === 'win32'
+  ? { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }
+  : { recursive: true, force: true };
+
 async function fixture(t, options) {
   const directory = await mkdtemp(join(tmpdir(), 'bloom-tools-'));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  t.after(() => rm(directory, removeOptions));
   const root = join(directory, 'workspace');
   const outside = join(directory, 'other');
   await Promise.all([mkdir(root), mkdir(outside)]);
@@ -149,11 +153,15 @@ test('shell-env-drops-secret-like-names', async t => {
 });
 
 test('shell-timeout-reported', async t => {
-  const { root, tools } = await fixture(t, { ...testCommands, timeoutMs: 400 });
-  await writeFile(join(root, 'spin.mjs'), 'setInterval(() => {}, 1000);\n');
+  const { root, tools } = await fixture(t, { ...testCommands, timeoutMs: 600 });
+  await writeFile(join(root, 'spin.mjs'), "import { writeFileSync } from 'node:fs'; writeFileSync('spin.pid', String(process.pid)); setInterval(() => {}, 1000);\n");
   const result = await tools.execute('workspace.shell.execute', { command: 'node', args: ['spin.mjs'] });
   assert.equal(result.timedOut, true);
   assert.equal(result.exitCode, null);
+  if (fs.existsSync(join(root, 'spin.pid'))) {
+    const pid = Number(await readFile(join(root, 'spin.pid'), 'utf8'));
+    assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+  }
 });
 
 test('workspace-list-read-search-and-finish-use-the-declared-faces', async t => {
