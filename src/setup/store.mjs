@@ -3,7 +3,7 @@
 // (seed's CAP-21.1 record). Every record is validated by seed before it is written, and
 // none of them ever holds a key, a token, or an endpoint; the validators refuse those.
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { agentDefinition, autonomyPolicy, checkAgentDefinition, checkAutonomyPolicy } from '@vidoxlabs/seed';
@@ -15,6 +15,7 @@ export const ANSWERS_FILE = 'setup.answers.json';
 export const POLICY_FILE = 'autonomy.policy.json';
 export const AGENTS_DIR = 'agents';
 const MODE = { mode: 0o600 };
+const AGENT_ID = /^[a-z][a-z0-9-]{1,62}$/;
 
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const shortId = (prefix) => `${prefix}-${randomUUID().replace(/-/g, '').slice(0, 8)}`;
@@ -32,7 +33,14 @@ function readJson(directory, file) {
 
 function writeJson(directory, file, value) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  writeFileSync(join(directory, file), JSON.stringify(value, null, 2) + '\n', MODE);
+  const temporary = join(directory, `.${file}.${randomUUID()}.tmp`);
+  try {
+    writeFileSync(temporary, JSON.stringify(value, null, 2) + '\n', { ...MODE, flag: 'wx' });
+    renameSync(temporary, join(directory, file));
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
 }
 
 /** The answers record a finished setup writes, naming the agent it created. */
@@ -50,25 +58,27 @@ export function buildAnswers({ script, digest, answers, definition }) {
 /**
  * The agent definition from the person's answers, in seed's closed shape.
  * @param {{ template: any, firstAgentKind?: string, identity: { displayName: string, character: string, job: string },
- *   workflowStyle: string, autonomy: number, routes: Array<{ kind: string, label: string }>,
- *   policyId: string, confirmationId: string }} input
+ *   workflowStyle: string | null, autonomy?: number, routes: Array<{ kind: string, label: string }>,
+ *   policyId?: string, confirmationId?: string, agentId?: string }} input
  */
-export function buildDefinition({ template, firstAgentKind, identity, workflowStyle, autonomy, routes, policyId, confirmationId }) {
+export function buildDefinition({
+  template, firstAgentKind, identity, workflowStyle, routes, policyId, confirmationId, agentId = shortId('agent')
+}) {
   const source = matchesFirstAgentTemplate(template, firstAgentKind) ? template : null;
   const definition = {
     kind: 'agent.definition',
     schema: 1,
-    id: shortId('agent'),
+    id: agentId,
     fromTemplate: source?.template ?? null,
     displayName: identity.displayName,
     character: identity.character,
     job: identity.job,
     workflowStyle,
-    autonomy: { policy: policyId },
+    autonomy: policyId ? { policy: policyId } : null,
     modelRoutes: routes,
     toolScope: source?.toolScope ?? [],
     instructions: source?.instructions ?? [],
-    ownerConfirmation: { confirmation: confirmationId },
+    ownerConfirmation: confirmationId ? { confirmation: confirmationId } : null,
   };
   const { ok, errors } = checkAgentDefinition(definition);
   if (!ok) throw new BloomError('SETUP_RECORD_INVALID', `The agent definition does not fit seed's contract: ${errors.join(' ')}`);
@@ -107,12 +117,21 @@ export function readAnswers(directory) {
   return readJson(directory, ANSWERS_FILE);
 }
 
+/** Save the conversation. Commit the definition before an answers record points to it. */
+export function writePersonalizationAnswers(directory, answers, definition) {
+  if (definition) {
+    const checked = agentDefinition(definition);
+    writeJson(join(directory, AGENTS_DIR), `${checked.id}.json`, checked);
+  }
+  writeJson(directory, ANSWERS_FILE, answers);
+}
+
 /** The saved agent definition, or null. The file's shape is checked, not trusted. */
 export function readDefinition(directory) {
-  const answers = readAnswers(directory);
-  if (!answers) return null;
-  const saved = readJson(join(directory, AGENTS_DIR), `${answers.answers?.['agent-id']}.json`);
-  if (!saved) return null;
+  const id = readAnswers(directory)?.answers?.['agent-id'];
+  if (typeof id !== 'string' || !AGENT_ID.test(id)) return null;
+  const saved = readJson(join(directory, AGENTS_DIR), `${id}.json`);
+  if (!saved || saved.id !== id) return null;
   const { ok } = checkAgentDefinition(saved);
   return ok ? agentDefinition(saved) : saved;
 }
@@ -127,7 +146,7 @@ export function readPolicy(directory) {
 
 /** The ids setup generates: one agent, one policy, one confirmation. */
 export function setupIds() {
-  return { policyId: shortId('policy'), confirmationId: shortId('confirm') };
+  return { agentId: shortId('agent'), policyId: shortId('policy'), confirmationId: shortId('confirm') };
 }
 
 /**
