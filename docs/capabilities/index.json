@@ -633,19 +633,21 @@
       "tests": [
         "test/setup.test.mjs",
         "test/credential-store.test.mjs",
-        "test/session-gate.test.mjs"
+        "test/session-gate.test.mjs",
+        "test/locked-git-pins.test.mjs"
       ],
       "prs": [
         "bloom#22",
         "bloom#23",
         "bloom#24",
         "bloom#25",
-        "bloom#26"
+        "bloom#26",
+        "bloom#27"
       ],
       "commits": [],
       "adr": [],
       "decision": null,
-      "updated": "2026-11-28"
+      "updated": "2026-11-29"
     }
   ]
 }
