@@ -21,9 +21,13 @@ const fixture = fileURLToPath(new URL('./fixtures/setup-smoke.json', import.meta
 const marker = 'bloom-web-first-run-marker';
 const base = 'https://' + marker + '.invalid/v1';
 
+const removeOptions = process.platform === 'win32'
+  ? { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }
+  : { recursive: true, force: true };
+
 function tempDirectory(t) {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-web-first-run-')));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  t.after(() => rmSync(directory, removeOptions));
   return directory;
 }
 
@@ -45,15 +49,18 @@ const boundedFetch = (url, options = {}) => {
   return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
 };
 
-function startSetupServer(t, controller) {
+function startSetupServer(controller) {
   const server = createServer(createSetupHandler({ controller, readiness: () => controller.readiness() }));
   server.requestTimeout = 5000;
   server.headersTimeout = 6000;
   const loopback = ['127', '0', '0', '1'].join('.');
   // The page's fetches keep sockets alive; a close that waits for them would hang the
   // suite, so every connection is closed with the listener.
-  t.after(() => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }));
-  return new Promise((resolve) => server.listen(0, loopback, () => resolve('http://' + loopback + ':' + server.address().port)));
+  const close = () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
+  return new Promise((resolve) => server.listen(0, loopback, () => resolve({
+    origin: 'http://' + loopback + ':' + server.address().port,
+    close
+  })));
 }
 
 test('the first-run flow finishes through the web surface and writes the same records as the terminal', async t => {
@@ -172,29 +179,33 @@ test('the setup surface refuses real turns with the typed reasons, and readiness
   const directory = tempDirectory(t);
   const dataDirectory = join(directory, 'data');
   const controller = createSetupFlowController({ dataDirectory });
-  const origin = await startSetupServer(t, controller);
+  const { origin, close } = await startSetupServer(controller);
+  let web;
+  try {
+    const welcome = await boundedFetch(origin + '/api/setup');
+    assert.equal(welcome.status, 200);
+    const start = await welcome.json();
+    assert.ok(Array.isArray(start.lines) && start.lines.some((line) => line.includes('What this is')));
+    assert.equal(start.readiness.complete, false);
 
-  const welcome = await boundedFetch(origin + '/api/setup');
-  assert.equal(welcome.status, 200);
-  const start = await welcome.json();
-  assert.ok(Array.isArray(start.lines) && start.lines.some((line) => line.includes('What this is')));
-  assert.equal(start.readiness.complete, false);
+    const refused = await boundedFetch(origin + '/api/sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(refused.status, 409);
+    const body = await refused.json();
+    assert.equal(body.code, 'SETUP_INCOMPLETE');
+    assert.match(body.message, /setup-not-run/);
 
-  const refused = await boundedFetch(origin + '/api/sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-  assert.equal(refused.status, 409);
-  const body = await refused.json();
-  assert.equal(body.code, 'SETUP_INCOMPLETE');
-  assert.match(body.message, /setup-not-run/);
+    await runFlow(controller, fixtureLines);
+    controller.applyRoute({ kind: 'local-model', fields: { baseURL: base, backendModel: 'fixture-backend' } });
+    const ready = await boundedFetch(origin + '/api/setup/readiness');
+    const state = await ready.json();
+    assert.equal(state.complete, true, JSON.stringify(state.reasons));
 
-  await runFlow(controller, fixtureLines);
-  controller.applyRoute({ kind: 'local-model', fields: { baseURL: base, backendModel: 'fixture-backend' } });
-  const ready = await boundedFetch(origin + '/api/setup/readiness');
-  const state = await ready.json();
-  assert.equal(state.complete, true, JSON.stringify(state.reasons));
-
-  // With setup complete, the same data directory opens the real workspace.
-  const web = createWebWorkspace({ dataDirectory, fetcher: () => { throw new Error('no turns in this check'); } });
-  web.store.close();
+    // With setup complete, the same data directory opens the real workspace.
+    web = createWebWorkspace({ dataDirectory, fetcher: () => { throw new Error('no turns in this check'); } });
+  } finally {
+    web?.store.close();
+    await close();
+  }
 });
 
 test('a completed web setup runs a real turn against a fake provider', async t => {
@@ -221,29 +232,31 @@ test('a completed web setup runs a real turn against a fake provider', async t =
   });
   server.requestTimeout = 5000;
   server.headersTimeout = 6000;
-  // The page's fetches keep sockets alive; a close that waits for them would hang the
-  // suite, so every connection is closed with the listener.
-  t.after(() => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }));
+  const closeServer = () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
   await new Promise((resolve) => server.listen(0, loopback, resolve));
-  controller.applyRoute({ kind: 'local-model', fields: { baseURL: `http://${loopback}:${server.address().port}/v1`, backendModel: 'fixture-backend' } });
-
-  const web = createWebWorkspace({ dataDirectory, fetcher: boundedFetch });
-  t.after(() => { web.store.close(); });
-  const { mkdirSync } = await import('node:fs');
-  mkdirSync(join(directory, 'workspace'), { recursive: true });
-  const session = web.harness.createSession({ workspace: join(directory, 'workspace'), adapter: 'coding' });
-  let finished = null;
-  const done = new Promise((resolve) => { finished = resolve; });
-  const unsubscribe = web.harness.subscribe(session.id, (event) => {
-    if (event.type === 'turn.finished') finished(event.data);
-  });
   try {
-    web.harness.start(session.id, { text: 'Say the setup finished.' });
-    const ending = await Promise.race([done, new Promise((_, reject) => setTimeout(() => reject(new Error('the turn did not finish')), 10_000))]);
-    assert.equal(ending.status, 'finished');
+    controller.applyRoute({ kind: 'local-model', fields: { baseURL: `http://${loopback}:${server.address().port}/v1`, backendModel: 'fixture-backend' } });
+
+    const web = createWebWorkspace({ dataDirectory, fetcher: boundedFetch });
+    const { mkdirSync } = await import('node:fs');
+    mkdirSync(join(directory, 'workspace'), { recursive: true });
+    const session = web.harness.createSession({ workspace: join(directory, 'workspace'), adapter: 'coding' });
+    let finished = null;
+    const done = new Promise((resolve) => { finished = resolve; });
+    const unsubscribe = web.harness.subscribe(session.id, (event) => {
+      if (event.type === 'turn.finished') finished(event.data);
+    });
+    try {
+      web.harness.start(session.id, { text: 'Say the setup finished.' });
+      const ending = await Promise.race([done, new Promise((_, reject) => setTimeout(() => reject(new Error('the turn did not finish')), 10_000))]);
+      assert.equal(ending.status, 'finished');
+    } finally {
+      unsubscribe();
+      await web.harness.close();
+      web.store.close();
+    }
   } finally {
-    unsubscribe();
-    await web.harness.close();
+    await closeServer();
   }
 });
 
