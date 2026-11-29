@@ -125,9 +125,33 @@ test('an own-key route hands the page the one terminal command and never takes a
   assert.equal(typeof applied.command, 'string');
   assert.ok(applied.command.includes('first'), 'the command names the account');
   assert.ok(!/[?&](token|key|password)=/.test(applied.command), 'no value rides the command');
+  // The command is shown for a person to paste into a terminal: an argument with spaces
+  // (the Linux store's own label) stays one quoted argument, so the pasted command
+  // runs as the spec does.
+  const linux = createSetupFlowController({ dataDirectory: join(directory, 'linux'), tool: storeTool('linux') });
+  const shown = linux.storeCommand('first');
+  const label = storeTool('linux').add('bloom', 'first').args.find((argument) => argument.includes(' '));
+  assert.ok(label && shown.includes(`'${label}'`), 'the spaced label is quoted as one argument in the pasted command');
   const config = JSON.parse(readFileSync(join(dataDirectory, 'config.json'), 'utf8'));
   assert.deepEqual(config.providers.first.apiKeyRef, { store: 'os', service: 'bloom', account: 'first' });
   assert.equal(config.providers.first.apiKeyRef.store, 'os');
+});
+
+test('a page reload mid-flow shows the same conversation instead of failing', async t => {
+  const directory = tempDirectory(t);
+  const controller = createSetupFlowController({ dataDirectory: join(directory, 'data') });
+  const first = controller.page();
+  assert.equal(first.waiting, true, 'a fresh flow waits for its first answer');
+  assert.ok(first.lines.join('\n').includes('What this is'), 'the first page shows the welcome step');
+  await controller.answer('1');
+  await controller.answer('3');
+  const reload = controller.page();
+  assert.ok(reload.waiting, 'the reloaded flow still waits for its next answer');
+  const text = reload.lines.join('\n');
+  assert.ok(text.includes('What this is'), 'the reloaded page shows the welcome step');
+  assert.ok(text.includes('How much you want to see'), 'and every step answered so far');
+  const resumed = await controller.answer('1');
+  assert.equal(resumed.done, false, 'the flow continues from where the reload found it');
 });
 
 test('the setup surface refuses real turns with the typed reasons, and readiness completes the install', async t => {

@@ -138,6 +138,7 @@ pre { font: inherit; overflow-wrap: anywhere; max-height: 55vh; overflow: auto; 
 .tool-title .hint { margin-inline-start: 0; }
 
 /* First-run setup: the same flow the terminal renders, as a screen. */
+#first-run.first-run { display: grid; gap: var(--vi-space-gap-spacious-default); max-width: 48rem; margin-inline: auto; padding: var(--vi-space-gap-spacious-default); }
 #first-run .transcript { min-height: 40vh; }
 #first-run-steps { display: grid; gap: var(--vi-space-gap-dense-default); justify-items: start; overflow-wrap: anywhere; }
 #first-run-steps .setup-step { margin-block: var(--vi-space-gap-spacious-default) 0; }

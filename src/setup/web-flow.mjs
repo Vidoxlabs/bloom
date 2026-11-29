@@ -46,14 +46,18 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
     return batch;
   };
 
-  /** The one terminal command that runs the operating system's own prompt, for an
-   * own-key route where this platform has a store adapter. The page shows it and never
-   * takes a key. */
+  // The one terminal command that runs the operating system's own prompt, for an
+  // own-key route where this platform has a store adapter. The page shows it and never
+  // takes a key. Each argument is quoted for the platform's own shell, so a label with
+  // spaces or a helper path with spaces copies and pastes as one command.
   const storeCommand = (providerName) => {
     if (!tool || tool.platform === 'none') return null;
     const reference = keyReference(providerName);
     const spec = tool.add(reference.service, reference.account);
-    return [spec.command, ...spec.args].join(' ');
+    const posix = (value) => /[^A-Za-z0-9_@%+=:,./-]/.test(value) ? `'${value.replace(/'/g, `'\\''`)}'` : value;
+    const windows = (value) => /[\s"]/g.test(value) ? `"${value.replace(/"/g, '\\"')}"` : value;
+    const quote = tool.platform === 'win32' ? windows : posix;
+    return [spec.command, ...spec.args].map(quote).join(' ');
   };
 
   /**
@@ -146,8 +150,24 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
       if (!inputResolve) throw new BloomError('SETUP_FLOW_FAILED', 'The setup flow did not start.');
       return drain();
     },
+    /** What the page needs on any load: the first batch on a fresh flow, or everything
+     * rendered so far with the state the flow is in, so a reload mid-flow shows the
+     * same conversation instead of an error. */
+    page() {
+      if (outcome) {
+        const { kind, result } = outcome;
+        if (kind === 'error') throw outcome.error;
+        if (result === null) return { lines: rendered, waiting: false, lookedAround: true };
+        if (!result.finished) return { lines: rendered, waiting: false, lookedAround: true };
+        return { lines: rendered, waiting: false, finished: true, routes: (result.answers['model-routes'] ?? []) };
+      }
+      if (!rendered.length) return { lines: drain(), waiting: true };
+      return { lines: rendered, waiting: Boolean(inputResolve) };
+    },
     answer,
     applyRoute,
+    /** The one terminal command for an own-key route, quoted for the person's shell. */
+    storeCommand,
     /** The same typed readiness the terminal's status command reports. */
     readiness() {
       return setupReadiness({ dataDirectory, tool });

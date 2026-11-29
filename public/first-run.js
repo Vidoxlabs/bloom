@@ -7,15 +7,29 @@
 const choiceLine = /^\s+(\d+)\)\s+(.*)$/;
 const promptLine = /^(.*):\s*$/;
 
-export function firstRunView({ $, node, request, error }) {
+export function firstRunView({ $, node, request }) {
   const screen = $('first-run');
   const steps = $('first-run-steps');
   const answerForm = $('first-run-answer');
   const answerInput = $('first-run-line');
   const routeForm = $('first-run-route');
   const finished = $('first-run-finished');
+  const errorText = $('first-run-error');
   let routes = [];
   let watching = false;
+  let inFlight = false;
+
+  function error(message = '') {
+    errorText.textContent = message;
+    errorText.hidden = !message;
+  }
+
+  // A choice belongs to the step that rendered it. Once any answer is on its way, the
+  // buttons of that step are dead, so a late or double click can never speak for a
+  // later step.
+  function freezeChoices() {
+    for (const button of steps.querySelectorAll('.choice')) button.disabled = true;
+  }
 
   function paragraph(text, className) {
     steps.append(node('p', text, className));
@@ -39,6 +53,9 @@ export function firstRunView({ $, node, request, error }) {
   }
 
   async function submit(line) {
+    if (inFlight) return;
+    inFlight = true;
+    freezeChoices();
     answerInput.value = '';
     try {
       const result = await request('/api/setup/answer', { line });
@@ -46,7 +63,7 @@ export function firstRunView({ $, node, request, error }) {
       if (result.done) {
         answerForm.hidden = true;
         if (result.lookedAround) {
-          paragraph('Setup stays unfinished. Run the page again when you are ready.', 'setup-hint');
+          paragraph('Setup stays unfinished. Reload the page when you are ready.', 'setup-hint');
           return;
         }
         routes = result.routes ?? [];
@@ -57,6 +74,8 @@ export function firstRunView({ $, node, request, error }) {
       answerInput.focus();
     } catch (failure) {
       error(failure.message);
+    } finally {
+      inFlight = false;
     }
   }
 
@@ -130,16 +149,22 @@ export function firstRunView({ $, node, request, error }) {
 
   answerForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    const line = answerInput.value;
-    if (line) submit(line.trim());
+    // An empty line is a real answer to the context-routes step (none); every other
+    // step re-asks it, the same rule the terminal applies.
+    submit(answerInput.value.trim());
   });
   routeForm.addEventListener('submit', applyRoute);
 
   return {
     async open() {
       screen.hidden = false;
-      const start = await request('/api/setup', undefined, 'GET');
-      render(start.lines ?? []);
+      // The setup screen is the page: the workspace behind it stays hidden until setup
+      // finishes and the person starts Bloom again.
+      const workspace = document.querySelector('main.layout:not(#first-run)');
+      if (workspace) workspace.hidden = true;
+      const page = await request('/api/setup', undefined, 'GET');
+      render(page.lines ?? []);
+      if (!page.waiting && page.finished === undefined) paragraph('Reload the page to answer the step again.', 'setup-hint');
       answerInput.focus();
     }
   };

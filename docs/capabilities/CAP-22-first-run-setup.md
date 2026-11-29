@@ -174,7 +174,7 @@ with the product decisions of 2026-11-25.
 
 ## Evidence
 
-- `npm test`: 202 tests on this branch, 201 passing and one synthetic round trip that
+- `npm test`: 203 tests on this branch, 202 passing and one synthetic round trip that
   runs only on the Windows CI runner (166 at `CAP-22.1`, 177 at `CAP-22.2`, 184 at
   `CAP-22.3`, 185 at `CAP-22.4`, 190 at `CAP-22.5`, 196 at `CAP-22.6`; `CAP-22.7` adds
   the web first-run cases). `npm run test:network` passes. The real-session suites complete

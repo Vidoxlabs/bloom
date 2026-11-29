@@ -30,7 +30,9 @@ export function createSetupHandler({ controller, readiness }) {
         return json(response, 200, { setup: 'incomplete', readiness: readiness() });
       }
       if (method === 'GET' && pathname === '/api/setup') {
-        return json(response, 200, { lines: controller.start(), readiness: readiness() });
+        // Any load of the page: the first batch on a fresh flow, or the conversation so
+        // far on a reload, so refreshing mid-flow loses nothing.
+        return json(response, 200, { ...controller.page(), readiness: readiness() });
       }
       if (method === 'GET' && pathname === '/api/setup/readiness') {
         return json(response, 200, readiness());
