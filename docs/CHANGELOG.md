@@ -26,6 +26,7 @@ Earlier history lives in git history and [docs/architecture.md](architecture.md)
 
 ### Changed
 
+- Pin `@vidoxlabs/seed` (`147837b`) and `@vidoxlabs/drosera` (`1b49e5f`) to their current `main` commits (plain-wording updates only, no exported API or runtime contract change), with `package-lock.json` updated to match (CAP-04, bloom#37).
 - Move the drosera pin to the commit the umbrella pins, so the two agree: one commit ahead of the old pin, changing that repository's own agent context only and no exported face; the suite and the smoke pass at the new pin (CAP-04, bloom#27).
 - Close the credential-store review findings: the provider name setup asks for fits the closed shape the config reader accepts (a name outside it is refused with the reason and asked again, and never written or keyed), the credential-store offer appears only where the platform has an adapter (elsewhere the own-key route names an environment variable and says so), and `bloom doctor` reports the key by route kind (an environment setting by presence, a store reference through the adapter, no store on a platform without one), reading presence only; the level-5 standing-rule case runs fixture executables the test writes itself, so the suite no longer depends on how Node and npm are installed (CAP-22, bloom#26).
 - Harden the command gate: distinct refusal reasons, linked-folder argument containment, `.git` write refusal, git config overrides, npm network-flag refusal, attached short-option paths, `node --run` refusal, and allow-only approvals (CAP-04, bloom#5).
