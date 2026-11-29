@@ -20,6 +20,7 @@ const bin = fileURLToPath(new URL('../bin/bloom.mjs', import.meta.url));
 const fixture = fileURLToPath(new URL('./fixtures/setup-smoke.json', import.meta.url));
 const marker = 'bloom-web-first-run-marker';
 const base = 'https://' + marker + '.invalid/v1';
+const localHttpsBase = 'https://localhost/' + marker + '/v1';
 
 const removeOptions = process.platform === 'win32'
   ? { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }
@@ -139,10 +140,10 @@ test('an own-key route hands the page the one terminal command and never takes a
   const dataDirectory = join(directory, 'data');
   const controller = createSetupFlowController({ dataDirectory });
   await runFlow(controller, ['1', '2', '1', '2', '2', '', '4', 'Scout', 'Curious', 'Summarize', '1']);
-  const applied = controller.applyRoute({ kind: 'api-key', fields: { name: 'first', baseURL: base, backendModel: 'fixture-backend' } });
+  const applied = controller.applyRoute({ kind: 'api-key', fields: { name: ' first ', baseURL: localHttpsBase, backendModel: 'fixture-backend' } });
   assert.equal(applied.written, 'store');
   assert.equal(typeof applied.command, 'string');
-  assert.ok(applied.command.includes('first'), 'the command names the account');
+  assert.ok(applied.command.includes('first'), 'the command names the trimmed account');
   assert.ok(!/[?&](token|key|password)=/.test(applied.command), 'no value rides the command');
   // The command is shown for a person to paste into a terminal: an argument with spaces
   // (the Linux store's own label) stays one quoted argument, so the pasted command
@@ -154,6 +155,26 @@ test('an own-key route hands the page the one terminal command and never takes a
   const config = JSON.parse(readFileSync(join(dataDirectory, 'config.json'), 'utf8'));
   assert.deepEqual(config.providers.first.apiKeyRef, { store: 'os', service: 'bloom', account: 'first' });
   assert.equal(config.providers.first.apiKeyRef.store, 'os');
+});
+
+test('an own-key route rejects cloud endpoints on the web screen, and incomplete setup still resumes first-run', async t => {
+  const directory = tempDirectory(t);
+  const dataDirectory = join(directory, 'data');
+  const controller = createSetupFlowController({ dataDirectory });
+  await runFlow(controller, ['1', '2', '1', '2', '2', '', '4', 'Scout', 'Curious', 'Summarize', '1']);
+  assert.throws(
+    () => controller.applyRoute({ kind: 'api-key', fields: { name: 'first', baseURL: base, backendModel: 'fixture-backend' } }),
+    { code: 'SETUP_INPUT_INVALID' }
+  );
+  // Even if a non-local provider was written before setup completed (for example without its key),
+  // opening the workspace still surfaces SETUP_INCOMPLETE so first-run can resume.
+  const { writeProviderConfig } = await import('../src/cli/config.mjs');
+  writeProviderConfig(dataDirectory, {
+    name: 'first',
+    provider: { kind: 'chat-completions', baseURL: base, apiKeyRef: { store: 'os', service: 'bloom', account: 'first' } },
+    models: { aliases: [{ alias: 'default', backendModel: 'fixture-backend', workload: 'code' }], default: 'default' }
+  });
+  assert.throws(() => createWebWorkspace({ dataDirectory }), { code: 'SETUP_INCOMPLETE' });
 });
 
 test('a page reload mid-flow shows the same conversation instead of failing', async t => {
@@ -265,7 +286,7 @@ test('a platform without an adapter writes the environment name, plainly', async
   const dataDirectory = join(directory, 'data');
   const controller = createSetupFlowController({ dataDirectory, tool: storeTool('freebsd') });
   await runFlow(controller, ['1', '2', '1', '2', '2', '', '4', 'Scout', 'Curious', 'Summarize', '1']);
-  const applied = controller.applyRoute({ kind: 'api-key', fields: { name: 'first', baseURL: base, backendModel: 'fixture-backend' } });
+  const applied = controller.applyRoute({ kind: 'api-key', fields: { name: 'first', baseURL: localHttpsBase, backendModel: 'fixture-backend' } });
   assert.equal(applied.written, 'environment');
   assert.equal(applied.envName, 'BLOOM_FIRST_KEY');
   const config = JSON.parse(readFileSync(join(dataDirectory, 'config.json'), 'utf8'));

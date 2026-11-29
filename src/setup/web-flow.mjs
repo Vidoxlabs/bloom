@@ -116,35 +116,41 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
     const backendModel = textField(fields.backendModel, 'The model id it serves');
     const models = { aliases: [{ alias: 'default', backendModel, workload: 'code' }], default: 'default' };
     if (kind === 'local-model') {
+      const { baseURL } = endpointField(fields.baseURL);
       writeProviderConfig(dataDirectory, {
         name: 'first',
-        provider: { kind: 'chat-completions', baseURL: endpointField(fields.baseURL), locality: 'local' },
+        provider: { kind: 'chat-completions', baseURL, locality: 'local' },
         models
       });
       return recordRoute({ written: 'local-model' });
     }
     if (kind === 'api-key') {
-      if (!checkProviderName(fields.name)) {
+      const name = typeof fields.name === 'string' ? fields.name.trim() : fields.name;
+      if (!checkProviderName(name)) {
         throw new BloomError('SETUP_INPUT_INVALID',
           'Name the provider with lowercase letters, digits, dashes or underscores, starting with a letter.');
       }
-      const baseURL = endpointField(fields.baseURL);
+      const { baseURL, local } = endpointField(fields.baseURL);
+      if (!local) {
+        throw new BloomError('SETUP_INPUT_INVALID',
+          'The web workspace runs local providers only; use a local endpoint here, or run bloom setup in a terminal for a cloud provider.');
+      }
       if (!tool || tool.platform === 'none') {
-        const envName = environmentNameFor(fields.name);
+        const envName = environmentNameFor(name);
         writeProviderConfig(dataDirectory, {
-          name: fields.name,
+          name,
           provider: { kind: 'chat-completions', baseURL, apiKeyEnv: envName },
           models
         });
         return recordRoute({ written: 'environment', envName });
       }
-      const reference = keyReference(fields.name);
+      const reference = keyReference(name);
       writeProviderConfig(dataDirectory, {
-        name: fields.name,
+        name,
         provider: { kind: 'chat-completions', baseURL, apiKeyRef: reference },
         models
       });
-      return recordRoute({ written: 'store', command: storeCommand(fields.name) });
+      return recordRoute({ written: 'store', command: storeCommand(name) });
     }
     throw new BloomError('SETUP_INPUT_INVALID', 'The setup flow names no such route to configure.');
   };
@@ -195,10 +201,11 @@ function textField(value, label) {
 
 function endpointField(value) {
   const trimmed = textField(value, 'The endpoint');
+  let endpoint;
   try {
-    inspectEndpoint(trimmed);
+    endpoint = inspectEndpoint(trimmed);
   } catch {
     throw new BloomError('SETUP_INPUT_INVALID', 'Use HTTPS, or HTTP only for a local endpoint.');
   }
-  return trimmed;
+  return { baseURL: trimmed, local: endpoint.local };
 }
