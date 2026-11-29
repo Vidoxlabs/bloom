@@ -171,11 +171,21 @@ export function firstRunView({ $, node, request }) {
     async open() {
       screen.hidden = false;
       steps.replaceChildren();
+      finished.replaceChildren();
+      finished.hidden = true;
+      routeForm.hidden = true;
       activeChoices = [];
       error();
       const workspace = document.querySelector('main.layout:not(#first-run)');
       if (workspace) workspace.hidden = true;
-      const page = await request('/api/setup', undefined, 'GET');
+      let page;
+      try {
+        page = await request('/api/setup', undefined, 'GET');
+      } catch (failure) {
+        answerForm.hidden = true;
+        error(failure.message);
+        return;
+      }
       render(page.lines ?? []);
       answerForm.hidden = !page.waiting;
       if (page.finished) {

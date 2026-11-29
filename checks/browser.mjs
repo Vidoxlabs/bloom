@@ -80,6 +80,49 @@ test('Guide is the first screen and a keyboard turn is replayed after reload', a
   assert.deepEqual(errors, []);
 });
 
+test('advanced setup shows load errors visibly and activates a finished route on Back', async t => {
+  const host = await startDemo(t, { demo: false });
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(host);
+  await page.route('**/api/setup', route => route.fulfill({
+    status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Setup store unavailable' }),
+  }), { times: 1 });
+  await page.getByRole('button', { name: 'Advanced setup', exact: true }).click({ timeout: 3000 });
+  const setupError = page.locator('#first-run-error');
+  await setupError.waitFor({ state: 'visible', timeout: 3000 });
+  assert.equal(await setupError.innerText(), 'Setup store unavailable');
+  await page.getByRole('button', { name: 'Back to workspace', exact: true }).click({ timeout: 3000 });
+
+  await page.getByRole('button', { name: 'Advanced setup', exact: true }).click({ timeout: 3000 });
+  const answer = page.getByLabel('Your answer');
+  for (const line of ['1', '3', '1', '5', '2', '', '4', 'Scout', 'Curious', 'Summarize', '1']) {
+    await answer.fill(line, { timeout: 3000 });
+    await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === '/api/setup/answer', { timeout: 3000 }),
+      answer.press('Enter'),
+    ]);
+  }
+  await page.getByRole('heading', { name: 'A model on this machine' }).waitFor({ timeout: 3000 });
+  const loopback = ['127', '0', '0', '1'].join('.');
+  await page.locator('#first-run-endpoint').fill('http://' + loopback + '/v1');
+  await page.locator('#first-run-model').fill('fixture-local');
+  await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/setup/route', { timeout: 3000 }),
+    page.getByRole('button', { name: 'Save the route', exact: true }).click({ timeout: 3000 }),
+  ]);
+  await page.getByText('Setup is finished.').waitFor({ timeout: 3000 });
+  await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/info', { timeout: 3000 }),
+    page.getByRole('button', { name: 'Back to workspace', exact: true }).click({ timeout: 3000 }),
+  ]);
+  await page.locator('#guide-model-panel').waitFor({ state: 'hidden', timeout: 3000 });
+  assert.equal(await page.locator('#advanced-setup').isHidden(), true);
+  assert.notEqual(await page.locator('#runtime').innerText(), 'Scripted demo');
+  assert.equal(await page.locator('#kind option[value="direct"]').count(), 1);
+});
+
 test('a person can brief a team, open its reviewed file and return on a phone', async t => {
   const host = await startDemo(t);
   const browser = await chromium.launch();

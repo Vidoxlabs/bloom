@@ -433,32 +433,66 @@ $('guide-model-form').onsubmit = event => {
   return connectGuideModel({ endpoint: $('guide-model-endpoint').value });
 };
 
-try {
+function syncAdapters(adapters) {
+  state.adapterLabels = new Map([...adapters.map(({ id, label }) => [id, label]), ['guide', 'Guide']]);
+  const direct = $('kind').querySelector('option[value="direct"]');
+  const emptyDirect = $('empty-direct');
+  if (!adapters.length) {
+    direct?.remove();
+    if (emptyDirect) emptyDirect.hidden = true;
+    return;
+  }
+  if (!direct) {
+    const option = node('option', 'Coding session');
+    option.value = 'direct';
+    $('kind').append(option);
+  }
+  if (emptyDirect) emptyDirect.hidden = false;
+}
+
+function clearStarter() {
+  state.starter = null;
+  $('guide-model-panel').hidden = true;
+  $('guide-model-form').hidden = true;
+  $('advanced-setup').hidden = true;
+}
+
+async function applyWorkspaceInfo() {
   const info = await request('/api/info');
   const guide = info.starter;
-  state.adapterLabels = new Map([...info.adapters.map(({ id, label }) => [id, label]), ['guide', 'Guide']]);
-  if (!info.adapters.length) {
-    $('kind').querySelector('option[value="direct"]')?.remove();
-    $('empty-direct').hidden = true;
-  }
+  syncAdapters(info.adapters);
   $('runtime').textContent = info.teamProvider.label;
   $('team-model').value = info.teamProvider.model;
   $('workspace').value = info.defaultWorkspace ?? '';
   if (guide) showStarter(guide);
-  if (info.advancedSetup) {
-    const advanced = firstRunView({ $, node, request, error });
+  else clearStarter();
+  if (info.advancedSetup && guide) {
+    const advanced = firstRunView({ $, node, request });
     const button = $('advanced-setup');
     button.hidden = false;
-    button.textContent = guide?.resume ? 'Resume advanced setup' : 'Advanced setup';
-    button.onclick = () => advanced.open().catch(failure => error(failure.message));
-    $('leave-advanced-setup').onclick = () => {
+    button.textContent = guide.resume ? 'Resume advanced setup' : 'Advanced setup';
+    button.onclick = () => advanced.open();
+    $('leave-advanced-setup').onclick = async () => {
       $('first-run').hidden = true;
       document.querySelector('main.layout:not(#first-run)').hidden = false;
-      button.focus();
+      try {
+        const refreshed = await applyWorkspaceInfo();
+        await Promise.all([refreshSessions(), team.loadPersonas()]);
+        if (refreshed.starter) button.focus();
+        else $('new-session').focus();
+      } catch (failure) {
+        $('runtime').textContent = 'Unavailable';
+        error(failure.message);
+      }
     };
   }
+  return info;
+}
+
+try {
+  const info = await applyWorkspaceInfo();
   await Promise.all([refreshSessions(), team.loadPersonas()]);
-  const wanted = guide?.sessionId ?? localStorage.getItem('vibloom.session');
+  const wanted = info.starter?.sessionId ?? localStorage.getItem('vibloom.session');
   const last = state.sessions.find(session => session.id === wanted);
   if (last ?? state.sessions[0]) selectSession(last ?? state.sessions[0]);
 } catch (failure) {
