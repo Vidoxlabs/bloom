@@ -50,7 +50,9 @@ function startSetupServer(t, controller) {
   server.requestTimeout = 5000;
   server.headersTimeout = 6000;
   const loopback = ['127', '0', '0', '1'].join('.');
-  t.after(() => new Promise((resolve) => server.close(resolve)));
+  // The page's fetches keep sockets alive; a close that waits for them would hang the
+  // suite, so every connection is closed with the listener.
+  t.after(() => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }));
   return new Promise((resolve) => server.listen(0, loopback, () => resolve('http://' + loopback + ':' + server.address().port)));
 }
 
@@ -217,7 +219,9 @@ test('a completed web setup runs a real turn against a fake provider', async t =
   });
   server.requestTimeout = 5000;
   server.headersTimeout = 6000;
-  t.after(() => new Promise((resolve) => server.close(resolve)));
+  // The page's fetches keep sockets alive; a close that waits for them would hang the
+  // suite, so every connection is closed with the listener.
+  t.after(() => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }));
   await new Promise((resolve) => server.listen(0, loopback, resolve));
   controller.applyRoute({ kind: 'local-model', fields: { baseURL: `http://${loopback}:${server.address().port}/v1`, backendModel: 'fixture-backend' } });
 
