@@ -29,9 +29,99 @@ test('the store adapter names each platform\'s own commands', () => {
   assert.equal(darwin.read('svc', 'acct').args.at(-1), '-w');
   const linux = storeTool('linux');
   assert.equal(linux.add('svc', 'acct').command, 'secret-tool');
-  assert.equal(storeTool('win32').platform, 'none');
-  assert.match(storeExplain('win32'), /no credential store adapter/);
+  assert.equal(storeTool('win32').platform, 'win32');
+  assert.match(storeExplain('win32'), /credential store/);
   assert.match(storeExplain('darwin'), /credential store/);
+  assert.equal(storeTool('freebsd').platform, 'none');
+  assert.match(storeExplain('freebsd'), /no credential store adapter/);
+});
+
+test('the Windows adapter writes through the helper, and no argument ever carries a value', () => {
+  const calls = [];
+  const runner = (command, args, options) => {
+    calls.push({ command, args, options });
+    return { status: 0, stdout: '' };
+  };
+  const tool = storeTool('win32', runner);
+  const stored = storeKeyInteractively({ tool, service: 'bloom', account: 'first' });
+  assert.equal(stored.ok, true);
+  assert.equal(calls.length, 1, 'one write');
+  const [call] = calls;
+  assert.equal(call.command, 'powershell');
+  assert.equal(call.args[0], '-NoProfile');
+  assert.equal(call.args[1], '-ExecutionPolicy');
+  assert.equal(call.args[2], 'Bypass');
+  assert.match(call.args[4], /windows-store\.ps1$/, 'the fixed helper runs');
+  assert.deepEqual(call.args.slice(5), ['write', 'bloom/first', 'first'], 'mode, target, account, and nothing else');
+  assert.equal(call.options.stdio, 'inherit', 'the helper prompts in the person\'s own terminal');
+});
+
+test('the Windows adapter refuses a target outside the closed shape before any child process starts', () => {
+  const calls = [];
+  const runner = (command, args) => {
+    calls.push({ command, args });
+    return { status: 0 };
+  };
+  const tool = storeTool('win32', runner);
+  assert.throws(() => storeKeyInteractively({ tool, service: 'bloom', account: 'Not A Name' }), /target must be/);
+  assert.throws(() => keyPresent({ tool, service: 'other service', account: 'first' }), /target must be/);
+  assert.throws(() => readKeyValue({ tool, service: 'bloom', account: '' }), /target must be/);
+  assert.equal(calls.length, 0, 'nothing was started');
+});
+
+test('the Windows adapter reports presence and reads at call time through the injected runner', () => {
+  const answers = new Map([['bloom/first', { status: 0, stdout: FAKE + '\n' }], ['bloom/absent', { status: 1, stdout: '' }]]);
+  const runner = (command, args) => answers.get(args.at(-2)) ?? { status: 1, stdout: '' };
+  const tool = storeTool('win32', runner);
+  assert.equal(keyPresent({ tool, service: 'bloom', account: 'first' }).present, true);
+  assert.equal(readKeyValue({ tool, service: 'bloom', account: 'first' }), FAKE);
+  assert.equal(keyPresent({ tool, service: 'bloom', account: 'absent' }).present, false);
+  assert.equal(readKeyValue({ tool, service: 'bloom', account: 'absent' }), undefined);
+});
+
+test('a missing store or a refused prompt is reported as refused, never as stored', () => {
+  const missing = storeTool('win32', () => ({ error: { code: 'ENOENT' }, status: null, stdout: '' }));
+  assert.equal(storeKeyInteractively({ tool: missing, service: 'bloom', account: 'first' }).ok, false);
+  assert.equal(keyPresent({ tool: missing, service: 'bloom', account: 'first' }).present, false);
+  const refused = storeTool('win32', () => ({ status: 1, stdout: '' }));
+  assert.equal(storeKeyInteractively({ tool: refused, service: 'bloom', account: 'first' }).ok, false);
+});
+
+// The one case that touches a real store, and only on the Windows CI runner: one clearly
+// synthetic value in, read back through the same helper, then removed. A person's machine
+// never runs it, and a runner without a usable store skips it rather than failing.
+const SYNTHETIC = 'bloom-synthetic-check-value-not-a-credential';
+
+test('the Windows adapter round-trips one synthetic value through the real store', async t => {
+  if (process.platform !== 'win32' || !process.env.CI) {
+    t.skip('the real Windows store is exercised only on the CI runner');
+    return;
+  }
+  const { spawnSync: realSpawn } = await import('node:child_process');
+  const tool = storeTool('win32');
+  const writeSpec = tool.add('bloom', 'synthetic-check');
+  const helper = writeSpec.args[4];
+  // A hard timeout on every leg: a runner without a usable store skips the case rather
+  // than hanging the suite waiting on it.
+  const run = (spec) => realSpawn(spec.command, spec.args, { encoding: 'utf8', timeout: 30_000 });
+  const write = realSpawn(writeSpec.command, writeSpec.args, { input: SYNTHETIC + '\n', encoding: 'utf8', timeout: 30_000 });
+  if (write.error || write.status !== 0) {
+    t.skip('the runner has no usable Windows credential store');
+    return;
+  }
+  try {
+    const presence = run(tool.presence('bloom', 'synthetic-check'));
+    assert.equal(presence.status, 0, 'the entry exists');
+    assert.equal(presence.stdout, '', 'the presence check prints nothing');
+    const read = run(tool.read('bloom', 'synthetic-check'));
+    assert.equal(read.status, 0);
+    assert.equal(read.stdout.trim(), SYNTHETIC, 'the round trip returns the synthetic value');
+  } finally {
+    const remove = realSpawn('powershell',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', helper, 'remove', 'bloom/synthetic-check', 'synthetic-check'],
+      { encoding: 'utf8', timeout: 30_000 });
+    if (remove.status !== 0) t.diagnostic('the synthetic entry could not be removed from the runner store');
+  }
 });
 
 test('a key reference is a closed shape and setup offers stable names', () => {
@@ -197,8 +287,7 @@ test('the doctor reports an environment key setting by presence, never its value
   assert.doesNotMatch(empty, new RegExp(FAKE));
 });
 
-test('the doctor says there is no store on a platform without an adapter', { skip: process.platform === 'win32' }, async t => {
-  stubStore(t);
+test('the doctor says there is no store on a platform without an adapter', async t => {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-store-none-')));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const dataDirectory = join(directory, 'data');
@@ -208,7 +297,7 @@ test('the doctor says there is no store on a platform without an adapter', { ski
     providers: { first: { kind: 'chat-completions', baseURL: base, apiKeyRef: keyReference('first') } },
     models: { aliases: [{ alias: 'default', backendModel: 'fixture-backend', workload: 'code' }], default: 'default' }
   }), { mode: 0o600 });
-  const text = await doctorText(dataDirectory, { env: {}, tool: storeTool('win32') });
+  const text = await doctorText(dataDirectory, { env: {}, tool: storeTool('freebsd') });
   assert.match(text, /unknown\s+Key store/);
   assert.match(text, /no credential store adapter/);
   assert.match(text, /environment variable/);
