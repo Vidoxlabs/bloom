@@ -181,12 +181,19 @@ with the product decisions of 2026-11-25.
   setup modes. Matching kinds retain template settings. A different kind or a blank agent
   saves an empty tool scope and instruction list with no template provenance.
 - `test/locked-git-pins.test.mjs` rejects the historical seed lock drift from bloom#22 and a stale revision with the same version. Verify Bloom compares exact Git revisions and uses `npm ci` to verify the setup and workspace dependencies in the committed lockfile.
-- At `CAP-22.6`, `npm test` recorded 196 tests, 195 passing and one synthetic round trip that
+- `npm test`: 237 tests on this branch, 236 passing and one synthetic round trip that
   runs only on the Windows CI runner (166 at `CAP-22.1`, 177 at `CAP-22.2`, 184 at
-  `CAP-22.3`, 185 at `CAP-22.4`, 190 at `CAP-22.5`; `CAP-22.6` adds the adapter cases).
-  `npm run test:network` passes. The real-session suites complete
+  `CAP-22.3`, 185 at `CAP-22.4`, 190 at `CAP-22.5`, 196 at `CAP-22.6`; `CAP-22.7` adds
+  the web first-run cases). `npm run test:network` passes. The real-session suites complete
   setup in their fixtures first, because real sessions now refuse to start without it; the
   recorded byte-stable session fixture regenerates with the card's setting line.
+- The web reload case checks that the first answer omits the welcome step already
+  shown on the page and that a reload still displays the full transcript.
+- The browser checks cover resuming the unfinished model route after reload and using the
+  current step's choices after a rejected answer. Controller tests also cover reloading
+  after looking around, preserving the instructions for a saved route, trimming own-key
+  provider names, requiring local endpoints on the web own-key form, and resuming
+  first-run before cloud refusal when setup is incomplete.
 - `npm run smoke`: the whole path in one command, observed locally in 0.31 seconds with
   no secret read or sent and no network beyond the loopback server the script itself
   starts; CI runs it on every desktop after the test suite. The store tests run against a stubbed store command
@@ -221,6 +228,16 @@ with the product decisions of 2026-11-25.
 - `2026-11-29`: Apply a template only to the selected first-agent kind in interactive
   setup and answers-file setup (CAP-22, follow-up to bloom#22).
 - `2026-11-29`: Verify the committed dependency pins and lockfile used by first-run setup, following the lock repair in bloom#27 (CAP-22).
+- `2026-11-28`: Land `CAP-22.7`: the web first-run screen. An unfinished setup opens the
+  local workspace on the same eight steps over the same flow module, writes the same
+  records through the same store functions, refuses real turns with the typed reasons,
+  preselects nothing (autonomy included), and never takes a key: an own-key route shows
+  the one terminal command that runs the operating system's own prompt and the screen
+  reports when the key is present; a platform without an adapter names the environment
+  setting. Each submitted answer returns the new lines for that step, and a reload
+  still shows the full transcript. A reload resumes pending model configuration or
+  opens the welcome again after looking around. Rejected answers keep the current
+  choices enabled for the next try (CAP-22, bloom#29).
 - `2026-11-28`: Land `CAP-22.6`: the Windows credential store adapter. A helper child
   process prompts through the window's own hidden input and writes a generic credential
   through the Windows credential API, so the value never rides a command line; presence

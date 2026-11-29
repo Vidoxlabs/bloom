@@ -6,6 +6,7 @@ Earlier history lives in git history and [docs/architecture.md](architecture.md)
 
 ### Added
 
+- The web first-run screen: without completed setup, the local web workspace opens on the same eight steps over the same flow module the terminal renders, writes the same records through the same store functions, and refuses real turns with the same typed reasons until setup completes. Nothing is preselected, autonomy included; the page never takes a key (an own-key route shows the one terminal command that runs the operating system's own prompt, and the screen reports when the key is present; a platform without an adapter names the environment setting), and a local-model route takes the endpoint as a field into the private config (CAP-22, bloom#29).
 - The Windows credential store adapter: for an own-key route on Windows, a helper child process prompts through the window's own hidden input and writes a generic credential through the Windows credential API (the value never rides a command line, an environment variable, a log, or a config), presence checks print nothing and read no value into the application, the read exists for the provider adapter only, the target name is the closed reference shape, and setup offers the store on Windows because the adapter exists. The unit tests stub the runner; one synthetic round trip through the real store runs on the CI runner only and removes its entry afterwards (CAP-22, bloom#28).
 - First-run setup in the terminal: `bloom setup` renders the eight steps of the umbrella's canonical setup script (nothing preselected; the autonomy step takes only an explicit 1 to 5), writes the answers, the agent definition, and the autonomy policy in the data directory through seed's contracts, and reports typed readiness with `bloom setup --status`; `--answers` and `--template` modes for scripts and CI (CAP-22, bloom#22).
 - Model keys in the operating system's credential store for own-key routes: setup offers the store's own prompt so the value never passes through Bloom, the private config names the key by a closed reference, the provider adapter reads it at call time only, the doctor and readiness check presence without ever reading the value, and an environment name keeps winning for CI and headless runs (CAP-22, bloom#23).
@@ -33,6 +34,8 @@ Earlier history lives in git history and [docs/architecture.md](architecture.md)
 
 ### Fixed
 
+- Show the web setup welcome once. Submitting an answer appends its new lines, and reloading the page restores the full transcript (CAP-22, bloom#29).
+- Resume model configuration after a web setup reload and keep the current choices available when an answer is rejected, and close web first-run test stores and HTTP servers before deleting temp directories on Windows (CAP-22, bloom#29).
 - Record headless read grants as `headless-allow-read` without requesting permission (CAP-22, bloom#24).
 - Wait for timed-out or aborted workspace shell children to exit before releasing execution and retry Windows temp-directory cleanup, and bound `npm test` with `--test-timeout=60000` (CAP-04, bloom#32).
 - Check exact Git dependency revisions and perform a locked install in CI to catch the drift corrected in bloom #27 (CAP-22, bloom#27).

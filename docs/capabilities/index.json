@@ -625,6 +625,12 @@
           "title": "The Windows credential store adapter: a helper child process that prompts through the window's own hidden input and writes through the Windows credential API",
           "milestone": "M3",
           "status": "landed"
+        },
+        {
+          "id": "CAP-22.7",
+          "title": "The web first-run screen: shared setup records, resumable transcript and model configuration, and no key entry on the page",
+          "milestone": "M3",
+          "status": "landed"
         }
       ],
       "toolIds": [],
@@ -632,9 +638,10 @@
         "src/setup/script.mjs"
       ],
       "tests": [
-        "test/setup.test.mjs",
         "test/credential-store.test.mjs",
         "test/session-gate.test.mjs",
+        "test/setup.test.mjs",
+        "test/web-first-run.test.mjs",
         "test/coding-loop.test.mjs",
         "test/cli-coding.test.mjs",
         "test/locked-git-pins.test.mjs"
