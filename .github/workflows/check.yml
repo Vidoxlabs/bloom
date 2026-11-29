@@ -3,12 +3,24 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  locked-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.13.1'
+      - run: node scripts/check-locked-git-pins.mjs
+      - run: npm ci
+      - run: git diff --exit-code -- package-lock.json
   portable:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -20,6 +32,7 @@ jobs:
       - run: npm run test:network
   browser:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
