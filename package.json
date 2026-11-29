@@ -15,7 +15,7 @@
     "start": "node src/main.mjs",
     "demo": "node src/main.mjs --demo",
     "smoke": "node scripts/smoke.mjs",
-    "test": "node --test \"test/*.test.mjs\"",
+    "test": "node --test --test-timeout=60000 \"test/*.test.mjs\"",
     "test:live": "node --test \"test/live/*.live.mjs\"",
     "design:sync": "node scripts/sync-design.mjs",
     "desktop": "node scripts/desktop.mjs",

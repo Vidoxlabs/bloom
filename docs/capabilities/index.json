@@ -141,14 +141,15 @@
         "bloom#4",
         "bloom#5",
         "bloom#8",
-        "bloom#9"
+        "bloom#9",
+        "bloom#32"
       ],
       "commits": [],
       "adr": [
         "docs/adr/0002-family-peer-imports.md"
       ],
       "decision": null,
-      "updated": "2026-11-24"
+      "updated": "2026-11-29"
     },
     {
       "id": "CAP-05",

@@ -154,7 +154,12 @@ test('Forget without explicit confirmation leaves the note and epoch intact', t 
 test('interrupt during interactive demo cancels the pending permission', { skip: process.platform === 'win32', timeout: 5000 }, async t => {
   const directory = fixture(t);
   const child = spawn(process.execPath, [bin, 'chat', '--demo', '--data-dir', directory], { stdio: 'pipe' });
-  t.after(() => child.kill());
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL');
+      await Promise.race([once(child, 'exit'), new Promise(resolve => setTimeout(resolve, 1000))]);
+    }
+  });
   let stdout = '';
   let signalled = false;
   child.stdout.setEncoding('utf8');
