@@ -21,6 +21,26 @@ The owner ruled on the review's renames after the swarm closed. These rows win o
 - **Deeper team memory and team-to-team questions (later on 2026-11-22).** The owner asked for deeper team memory, using the predecessor memory and workspace systems as references, and for teams to talk to each other. Section 6c specifies both. Its notes-used line replaces the section 2 recall wording, and its note controls replace the section 4 rule that the recall wording is the whole notes edit. Memory still gets no screen of its own: it stays in the `Notes` section and in `Activity`.
 - Everything else in this contract stands.
 
+## 0a. Owner decisions (2026-11-29)
+
+**Specified.** Start in a chat with Guide when the person has no ready configuration. The
+person can send a first message without choosing a model, entering a key, or answering
+setup questions. Show which runtime is answering, including when the reply comes from the
+scripted demo, and offer `Connect a model` when there is no local model. Preserve the
+configured workspace for people who finished setup.
+
+Guide offers to personalize the workspace in conversation. The person can skip questions,
+pause and resume. An explicit autonomy choice takes effect when it is made. Until then,
+show the built-in starter policy in the chat header and name the governing setting on
+approval cards. Put `Advanced setup` in Settings and keep the eight-step terminal and web
+flows reachable. Finishing the web flow returns the person to work without a restart.
+
+Use the pinned brand mark, wordmark and semantic tokens. Keep assistants, files and
+settings within reach from the sidebar. The chat and approval choices are keyboard
+operable, labelled for assistive technology and readable in both themes.
+
+This dated decision supersedes the first-screen wording in section 1 for new installs.
+
 ## 1. First minute
 
 A person starts a team or a coding session from the empty screen. No separate guide.
