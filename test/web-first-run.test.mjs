@@ -37,8 +37,18 @@ async function runFlow(controller, lines) {
   return batches;
 }
 
+// Every request the suite makes is bounded, so a platform that never answers fails the
+// test visibly instead of hanging the run.
+const boundedFetch = (url, options = {}) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('the request did not answer in time')), 8000);
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+};
+
 function startSetupServer(t, controller) {
   const server = createServer(createSetupHandler({ controller, readiness: () => controller.readiness() }));
+  server.requestTimeout = 5000;
+  server.headersTimeout = 6000;
   const loopback = ['127', '0', '0', '1'].join('.');
   t.after(() => new Promise((resolve) => server.close(resolve)));
   return new Promise((resolve) => server.listen(0, loopback, () => resolve('http://' + loopback + ':' + server.address().port)));
@@ -160,13 +170,13 @@ test('the setup surface refuses real turns with the typed reasons, and readiness
   const controller = createSetupFlowController({ dataDirectory });
   const origin = await startSetupServer(t, controller);
 
-  const welcome = await fetch(origin + '/api/setup');
+  const welcome = await boundedFetch(origin + '/api/setup');
   assert.equal(welcome.status, 200);
   const start = await welcome.json();
   assert.ok(Array.isArray(start.lines) && start.lines.some((line) => line.includes('What this is')));
   assert.equal(start.readiness.complete, false);
 
-  const refused = await fetch(origin + '/api/sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  const refused = await boundedFetch(origin + '/api/sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   assert.equal(refused.status, 409);
   const body = await refused.json();
   assert.equal(body.code, 'SETUP_INCOMPLETE');
@@ -174,7 +184,7 @@ test('the setup surface refuses real turns with the typed reasons, and readiness
 
   await runFlow(controller, fixtureLines);
   controller.applyRoute({ kind: 'local-model', fields: { baseURL: base, backendModel: 'fixture-backend' } });
-  const ready = await fetch(origin + '/api/setup/readiness');
+  const ready = await boundedFetch(origin + '/api/setup/readiness');
   const state = await ready.json();
   assert.equal(state.complete, true, JSON.stringify(state.reasons));
 
@@ -205,11 +215,13 @@ test('a completed web setup runs a real turn against a fake provider', async t =
       response.end();
     });
   });
+  server.requestTimeout = 5000;
+  server.headersTimeout = 6000;
   t.after(() => new Promise((resolve) => server.close(resolve)));
   await new Promise((resolve) => server.listen(0, loopback, resolve));
   controller.applyRoute({ kind: 'local-model', fields: { baseURL: `http://${loopback}:${server.address().port}/v1`, backendModel: 'fixture-backend' } });
 
-  const web = createWebWorkspace({ dataDirectory });
+  const web = createWebWorkspace({ dataDirectory, fetcher: boundedFetch });
   t.after(() => { web.store.close(); });
   const { mkdirSync } = await import('node:fs');
   mkdirSync(join(directory, 'workspace'), { recursive: true });
