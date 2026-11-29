@@ -34,7 +34,7 @@ const commands = {
   memory: { team: string, text: string, confirm: flag },
 };
 const help = {
-  setup: 'bloom setup [--answers FILE] [--template FILE]  |  bloom setup --status [--json]  (first-run setup; the autonomy level is never preselected)',
+  setup: 'bloom setup [--answers FILE] [--template FILE]  |  bloom setup --status [--json]  (advanced setup; the web workspace opens without it)',
   chat: 'bloom chat [--team NAME] [--model ALIAS] [--workspace PATH] [--demo] [--allow-cloud]  (--workspace without --team runs the coding loop)',
   run: 'bloom run --headless (PROMPT | -) [--json] [--max-calls N] [--token-limit N] [--approve-policy deny|allow-read] [--output-last-message FILE] [--model ALIAS] [--workspace PATH] [--demo] [--allow-cloud]',
   doctor: 'bloom doctor [--json] [--probe] [--allow-cloud]  (--probe asks the configured provider what it supports and saves its profile)',

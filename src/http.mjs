@@ -108,7 +108,7 @@ function stream(request, response, url, harness, sessionId) {
   pump();
 }
 
-export function createHandler(harness) {
+export function createHandler(harness, { setup, starter } = {}) {
   return async (request, response) => {
     response.setHeader('cache-control', 'no-store');
     response.setHeader('x-content-type-options', 'nosniff');
@@ -126,7 +126,14 @@ export function createHandler(harness) {
         serveAsset(response, pathname);
         return;
       }
-      if (method === 'GET' && pathname === '/api/info') return json(response, 200, harness.info());
+      if (method === 'GET' && pathname === '/api/info') {
+        starter?.activateConfigured();
+        return json(response, 200, { ...harness.info(), ...(setup ? { advancedSetup: true } : {}), starter: starter?.snapshot() });
+      }
+      if (setup && (pathname === '/api/setup' || pathname.startsWith('/api/setup/'))) return setup(request, response);
+      if (starter?.snapshot() && method === 'POST' && pathname === '/api/starter/model') {
+        return json(response, 200, await starter.connect(await readBody(request)));
+      }
       if (method === 'POST' && pathname === '/api/teams') return json(response, 201, harness.teams.create(await readBody(request)));
       if (pathname === '/api/personas') {
         if (method === 'GET') return json(response, 200, harness.teams.personas());

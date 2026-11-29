@@ -11,6 +11,7 @@ test('first-run choices recover from a rejected answer and reload', async t => {
   t.after(() => browser.close());
   const page = await browser.newPage();
   await page.goto(host);
+  await page.getByRole('button', { name: 'Advanced setup', exact: true }).click({ timeout: 3000 });
   const begin = page.getByRole('button', { name: /Begin setup/ }).first();
   await begin.click({ timeout: 3000 });
   const localModel = page.getByRole('button', { name: /Use a model on this machine/ });
@@ -23,6 +24,7 @@ test('first-run choices recover from a rejected answer and reload', async t => {
   assert.equal(await begin.isEnabled(), false);
 
   await page.reload();
+  await page.getByRole('button', { name: 'Advanced setup', exact: true }).click({ timeout: 3000 });
   await localModel.waitFor({ timeout: 3000 });
   assert.equal(await localModel.isEnabled(), true);
   assert.equal(await begin.isEnabled(), false);
@@ -34,6 +36,7 @@ test('first-run reload resumes model configuration after the last answer', async
   t.after(() => browser.close());
   const page = await browser.newPage();
   await page.goto(host);
+  await page.getByRole('button', { name: 'Advanced setup', exact: true }).click({ timeout: 3000 });
   const answer = page.getByLabel('Your answer');
   const lines = ['1', '3', '1', '5', '2', '', '4', 'Scout', 'Curious', 'Summarize', '1'];
   for (const line of lines) {
@@ -46,8 +49,35 @@ test('first-run reload resumes model configuration after the last answer', async
   const route = page.getByRole('heading', { name: 'A model on this machine' });
   await route.waitFor({ timeout: 3000 });
   await page.reload();
+  await page.getByRole('button', { name: 'Resume advanced setup', exact: true }).click({ timeout: 3000 });
   await route.waitFor({ timeout: 3000 });
   assert.equal(await answer.isHidden(), true);
+});
+
+test('Guide is the first screen and a keyboard turn is replayed after reload', async t => {
+  const host = await startDemo(t, { demo: false });
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(host);
+  await page.getByRole('heading', { name: 'Guide', exact: true }).waitFor({ timeout: 5000 });
+  assert.equal(await page.getByText(/^Welcome. I’m Guide/).count(), 1);
+  await page.getByRole('button', { name: 'Connect a model' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /Begin setup/ }).count(), 0);
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  await page.waitForFunction(() => !document.getElementById('send').disabled, { timeout: 5000 });
+  const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
+  await prompt.focus();
+  await page.keyboard.type('How do I connect a model?');
+  await page.keyboard.press('Enter');
+  await page.getByRole('log', { name: 'Chat history' }).getByText(/This is a scripted demo/).waitFor({ timeout: 5000 });
+  await page.reload();
+  await page.getByRole('log', { name: 'Chat history' }).getByText(/This is a scripted demo/).waitFor({ timeout: 5000 });
+  assert.equal(await page.getByText(/^Welcome. I’m Guide/).count(), 0);
+  assert.equal(await send.count(), 1);
+  assert.deepEqual(errors, []);
 });
 
 test('a person can brief a team, open its reviewed file and return on a phone', async t => {

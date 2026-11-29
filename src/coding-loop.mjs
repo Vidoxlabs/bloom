@@ -189,6 +189,7 @@ export function createCodingRuntime({
   label = 'Coding loop',
   policy = null,
   onAllowClass = null,
+  workspaceOpened = false,
   headlessApprove = 'deny',
 } = {}) {
   let adopted = adoptProvider(provider);
@@ -286,7 +287,10 @@ export function createCodingRuntime({
       const readPolicy = typeof policy === 'function' ? policy : () => policy;
       const currentPolicy = readPolicy() ?? null;
       const actionClass = actionClassFor(face);
-      const decision = decidePolicy(currentPolicy, actionClass, ruleContext(toolId, args));
+      const starter = currentPolicy?.origin === 'starter';
+      const context = ruleContext(toolId, args);
+      const decision = starter && toolId === FINISH ? { decision: 'auto' }
+        : decidePolicy(currentPolicy, actionClass, { ...context, insideOpenedFolder: workspaceOpened });
       const level = currentPolicy?.level;
       const overridden = currentPolicy?.overrides?.[actionClass];
       // A session with no usable policy is denied every non-read by seed's decide; the
@@ -311,7 +315,7 @@ export function createCodingRuntime({
           continue;
         }
       } else if (needsApproval) {
-        if (toolId === SHELL) {
+        if (toolId === SHELL && !starter) {
           try {
             await tools.checkCommand(args);
           } catch (error) {
@@ -329,7 +333,7 @@ export function createCodingRuntime({
           // "Always allow for this kind" writes a per-class override and names the new
           // level first; the credential class never offers it, because it asks at every level.
           const autoLevel = AUTO_LEVEL[actionClass];
-          const alwaysLabel = autoLevel && actionClass !== 'credential'
+          const alwaysLabel = !starter && autoLevel && actionClass !== 'credential'
             ? `Always allow for this kind (${actionClass === 'external' || actionClass === 'spend'
                 ? 'then level 5 rules: a standing rule or a set budget; without one it still asks'
                 : `then ${autoLevel === 2 ? 'reads' : 'writes'} run at level ${autoLevel}`}; Change: settings.autonomy.overrides)`
@@ -337,10 +341,12 @@ export function createCodingRuntime({
           const options = [
             { id: 'allow-once', kind: 'allow_once', label: 'Allow once' },
             ...(alwaysLabel && !cloud ? [{ id: 'allow-class', kind: 'allow_class', label: alwaysLabel }] : []),
-            ...(toolId !== SHELL && !cloud ? [{ id: 'allow-session', kind: 'allow_session', label: 'Allow this exact call for the session' }] : []),
+            ...(toolId !== SHELL && !cloud && !starter ? [{ id: 'allow-session', kind: 'allow_session', label: 'Allow this exact call for the session' }] : []),
             { id: 'reject', kind: 'reject_once', label: 'Reject' },
           ];
-          const setting = level === undefined
+          const setting = starter
+            ? 'Starter safety asks before writes and commands. Change: settings.autonomy.level'
+            : level === undefined
             ? 'No autonomy policy was found for this session; it asks before everything. Change: settings.autonomy.level'
             : settingLine({ level: overridden ?? level, override: overridden === undefined ? undefined : actionClass });
           const choice = await hooks.permission({
@@ -363,6 +369,13 @@ export function createCodingRuntime({
           approval = choice === 'allow-session' ? 'session-granted' : 'once';
           if (choice === 'allow-session') memory.allowances.add(digest);
         }
+      }
+
+      if (starter && ['external', 'spend', 'credential'].includes(actionClass)) {
+        finishRow('refused', { durationMs: elapsed(toolStarted), approval, reason: 'STARTER_ACTION_UNAVAILABLE' });
+        steps.push({ reply, observation: 'refused: this action is unavailable under Starter safety. Nothing ran.' });
+        repairs = 0;
+        continue;
       }
 
       let result;

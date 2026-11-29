@@ -58,6 +58,10 @@ records seed owns: the answers, the agent definition, and the autonomy policy.
 - A local-model route takes its endpoint through a setup prompt into the private config
   file; the first route the person chose that needs configuring is the one configured.
 
+### Chat-first web startup
+
+`npm start` opens a persistent Guide chat for first-time and unfinished web setups. Discovery uses a declared on-device provider with a credential-free model list. Guide identifies the scripted demo when no model is available. Configured workspaces keep their setup records, and cloud configs receive `EGRESS_REFUSED`. Starter coding uses an explicitly opened folder and asks before writes. Commands cannot run under the starter policy. The eight steps remain available under advanced setup and in the terminal.
+
 ## Contract touchpoints
 
 - `bloom`: this repository's `src/setup/` (the script copy, the flow, the answers mode, the
@@ -177,6 +181,8 @@ with the product decisions of 2026-11-25.
 
 ## Evidence
 
+- `test/starter-web.test.mjs` covers Guide replay, detected-model calls with a stub, partial setup, and starter coding decisions. `checks/browser.mjs` exercises chat-first startup and advanced setup with Chromium.
+
 - `CAP-22.1`: `test/setup.test.mjs` exercises the three public Vivarium templates in both
   setup modes. Matching kinds retain template settings. A different kind or a blank agent
   saves an empty tool scope and instruction list with no template provenance.
@@ -224,6 +230,8 @@ with the product decisions of 2026-11-25.
   seed's merged contracts; the corpus reconciliation stays open.
 
 ## Changes
+
+- `2026-11-29`: Open Guide without setup or model credentials while keeping the eight steps under advanced setup.
 
 - `2026-11-29`: Ensure `createWebWorkspace` opens first-run (`SETUP_INCOMPLETE`) rather than `EGRESS_REFUSED` when a leftover cloud provider is present with unfinished setup or a non-runnable non-local route (such as `subscription`), while preserving `EGRESS_REFUSED` for a completed `local-model` setup with a cloud config (CAP-22, follow-up to bloom#29).
 - `2026-11-29`: Apply a template only to the selected first-agent kind in interactive

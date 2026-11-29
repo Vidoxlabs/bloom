@@ -138,7 +138,8 @@ export function firstRunView({ $, node, request }) {
       let state;
       try { state = await request('/api/setup/readiness', undefined, 'GET'); }
       catch { continue; }
-      if (state.complete) { marker.remove(); await finish(state); return; }
+      if (state.complete) {
+      finished.replaceChildren(); marker.remove(); await finish(state); return; }
     }
   }
 
@@ -146,7 +147,10 @@ export function firstRunView({ $, node, request }) {
     state ??= await request('/api/setup/readiness', undefined, 'GET');
     if (state.complete) {
       finished.hidden = false;
-      finished.append(node('p', 'Setup is finished. Start Bloom again and the workspace opens.', 'setup-step'));
+      const back = node('button', 'Return to the workspace', 'primary');
+      back.type = 'button';
+      back.onclick = () => location.reload();
+      finished.append(node('p', 'Setup is finished.', 'setup-step'), back);
       return;
     }
     const missing = node('ul', null, 'setup-missing');
@@ -166,8 +170,9 @@ export function firstRunView({ $, node, request }) {
   return {
     async open() {
       screen.hidden = false;
-      // The setup screen is the page: the workspace behind it stays hidden until setup
-      // finishes and the person starts Bloom again.
+      steps.replaceChildren();
+      activeChoices = [];
+      error();
       const workspace = document.querySelector('main.layout:not(#first-run)');
       if (workspace) workspace.hidden = true;
       const page = await request('/api/setup', undefined, 'GET');

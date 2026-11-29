@@ -6,7 +6,7 @@
   "license": "MIT",
   "dependencies": {
     "@vidoxlabs/drosera": "github:Vidoxlabs/drosera#1b49e5f05f2ddcae69820a606e86ab8aad810df0",
-    "@vidoxlabs/seed": "github:Vidoxlabs/seed#147837b9c2c264b1d95730f39553474c47918b84"
+    "@vidoxlabs/seed": "github:Vidoxlabs/seed#cd65202b238c8d1c4c3c26aa360e391c0c979775"
   },
   "engines": {
     "node": ">=22.13.0"
