@@ -24,8 +24,10 @@ at the person's pace.
 - Keep cloud providers terminal-only with the existing sandbox and explicit opt-in.
   The web page hands off credential entry to the terminal and operating system.
 - Keep existing ready configurations and saved work. Open unfinished configurations
-  in Guide and offer to resume. Keep the eight steps accessible from Settings and
-  the existing terminal command. Completion takes effect without restarting Bloom.
+  in Guide and offer to resume. Check for a saved cloud provider before evaluating setup
+  completion so `EGRESS_REFUSED` protects existing cloud routes while preserving saved
+  setup progress for the terminal route. Keep the eight steps accessible from Settings
+  and the existing terminal command. Completion takes effect without restarting Bloom.
 
 ## Consequences
 
