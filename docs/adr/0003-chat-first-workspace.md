@@ -16,7 +16,8 @@ at the person's pace.
 - Use Seed's explicit starter policy before the person makes an autonomy choice.
   Reads in an explicitly opened workspace can run. Writes and commands ask.
   External effects remain unavailable. Spend and credentials always require a
-  person. The starter designation is visible and is replaced by an explicit choice.
+  person. The starter designation is visible, approval cards name the governing
+  setting, and an explicit choice replaces the starter policy immediately.
 - Allow a bounded model-list request to a declared on-device service without sending
   prompt, workspace or credential data. A person can disable automatic detection.
   Use the labelled scripted demo when no model is available and offer a local
