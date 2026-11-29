@@ -628,7 +628,7 @@
         },
         {
           "id": "CAP-22.7",
-          "title": "The web first-run screen: shared setup flow and records, resumable transcript, and no key entry on the page",
+          "title": "The web first-run screen: shared setup records, resumable transcript and model configuration, and no key entry on the page",
           "milestone": "M3",
           "status": "landed"
         }

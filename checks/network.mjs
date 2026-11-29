@@ -7,9 +7,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-export async function startDemo(t) {
+export async function startDemo(t, { demo = true } = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'bloom-live-'));
-  const child = spawn(process.execPath, ['src/main.mjs','--demo','--port','0','--data-dir',directory], { stdio:['ignore','pipe','pipe'] });
+  const mode = demo ? ['--demo'] : [];
+  const child = spawn(process.execPath, ['src/main.mjs',...mode,'--port','0','--data-dir',directory], { stdio:['ignore','pipe','pipe'] });
   t.after(async () => {
     if (child.exitCode === null && child.signalCode === null) {
       const stopped = once(child, 'close');

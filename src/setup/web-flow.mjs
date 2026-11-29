@@ -26,6 +26,8 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
   let inputResolve = null;
   let notify = null;
   let outcome = null;
+  let appliedRoute = null;
+  let settled;
   const input = () => new Promise((resolve) => {
     inputResolve = resolve;
     if (notify) {
@@ -36,8 +38,16 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
   });
 
   // The flow either asks for its next line or settles; the controller races the two.
-  const settled = runSetupFlow({ script, input, output, template: null, existing: null })
-    .then((result) => { outcome = { kind: 'done', result }; }, (error) => { outcome = { kind: 'error', error }; });
+  const startFlow = () => {
+    rendered.length = 0;
+    notify = null;
+    outcome = null;
+    settled = runSetupFlow({ script, input, output, template: null, existing: null })
+      .then((result) => { outcome = { kind: 'done', result }; }, (error) => { outcome = { kind: 'error', error }; });
+  };
+  startFlow();
+
+  const configurableRoutes = (routes) => routes.filter(({ kind }) => kind === 'api-key' || kind === 'local-model');
 
   // The one terminal command that runs the operating system's own prompt, for an
   // own-key route where this platform has a store adapter. The page shows it and never
@@ -88,10 +98,12 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
     const policy = buildPolicy({ level, policyId });
     const record = buildAnswers({ script, digest, answers: result.answers, definition });
     writeSetupRecords(dataDirectory, { answers: record, definition, policy });
-    const chosen = result.answers['model-routes'] ?? [];
-    const routesToConfigure = routes.filter((route) => chosen.includes(route.kind) &&
-      (route.kind === 'api-key' || route.kind === 'local-model'));
-    return { lines: batch, done: true, routes: routesToConfigure, autonomy: level };
+    return { lines: batch, done: true, routes: configurableRoutes(routes), autonomy: level };
+  };
+
+  const recordRoute = (result) => {
+    appliedRoute = result;
+    return result;
   };
 
   /**
@@ -109,7 +121,7 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
         provider: { kind: 'chat-completions', baseURL: endpointField(fields.baseURL), locality: 'local' },
         models
       });
-      return { written: 'local-model' };
+      return recordRoute({ written: 'local-model' });
     }
     if (kind === 'api-key') {
       if (!checkProviderName(fields.name)) {
@@ -124,7 +136,7 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
           provider: { kind: 'chat-completions', baseURL, apiKeyEnv: envName },
           models
         });
-        return { written: 'environment', envName };
+        return recordRoute({ written: 'environment', envName });
       }
       const reference = keyReference(fields.name);
       writeProviderConfig(dataDirectory, {
@@ -132,7 +144,7 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
         provider: { kind: 'chat-completions', baseURL, apiKeyRef: reference },
         models
       });
-      return { written: 'store', command: storeCommand(fields.name) };
+      return recordRoute({ written: 'store', command: storeCommand(fields.name) });
     }
     throw new BloomError('SETUP_INPUT_INVALID', 'The setup flow names no such route to configure.');
   };
@@ -151,9 +163,11 @@ export function createSetupFlowController({ dataDirectory, tool = storeTool() })
       if (outcome) {
         const { kind, result } = outcome;
         if (kind === 'error') throw outcome.error;
-        if (result === null) return { lines: rendered, waiting: false, lookedAround: true };
-        if (!result.finished) return { lines: rendered, waiting: false, lookedAround: true };
-        return { lines: rendered, waiting: false, finished: true, routes: (result.answers['model-routes'] ?? []) };
+        if (result?.finished) {
+          const routes = configurableRoutes(routesFromAnswers(stepsById, result.answers));
+          return { lines: rendered, waiting: false, finished: true, routes, appliedRoute };
+        }
+        startFlow();
       }
       return { lines: rendered, waiting: Boolean(inputResolve) };
     },

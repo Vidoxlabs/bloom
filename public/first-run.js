@@ -6,6 +6,7 @@
 // readiness until the key is present.
 const choiceLine = /^\s+(\d+)\)\s+(.*)$/;
 const promptLine = /^(.*):\s*$/;
+const stepLine = /^\d+\/\d+\s/;
 
 export function firstRunView({ $, node, request }) {
   const screen = $('first-run');
@@ -16,6 +17,7 @@ export function firstRunView({ $, node, request }) {
   const finished = $('first-run-finished');
   const errorText = $('first-run-error');
   let routes = [];
+  let activeChoices = [];
   let watching = false;
   let inFlight = false;
 
@@ -24,11 +26,10 @@ export function firstRunView({ $, node, request }) {
     errorText.hidden = !message;
   }
 
-  // A choice belongs to the step that rendered it. Once any answer is on its way, the
-  // buttons of that step are dead, so a late or double click can never speak for a
-  // later step.
-  function freezeChoices() {
-    for (const button of steps.querySelectorAll('.choice')) button.disabled = true;
+  // An answer in flight pauses the current choices. A retry resumes that same group.
+  // Old groups stay disabled when a later step renders or the transcript is replayed.
+  function setChoicesDisabled(disabled) {
+    for (const button of activeChoices) button.disabled = disabled;
   }
 
   function paragraph(text, className) {
@@ -38,7 +39,9 @@ export function firstRunView({ $, node, request }) {
   function renderChoice(number, label) {
     const button = node('button', `${number}. ${label}`, 'choice');
     button.type = 'button';
+    button.disabled = true;
     button.onclick = () => submit(number);
+    activeChoices.push(button);
     steps.append(button);
   }
 
@@ -47,6 +50,7 @@ export function firstRunView({ $, node, request }) {
       const choice = choiceLine.exec(line);
       if (choice) { renderChoice(choice[1], choice[2]); continue; }
       const prompt = promptLine.exec(line);
+      if (stepLine.test(line) || (prompt && !line.startsWith(' '))) activeChoices = [];
       paragraph(line, prompt ? 'setup-prompt' : (line.startsWith('  ') ? 'setup-hint' : 'setup-step'));
     }
     steps.scrollTop = steps.scrollHeight;
@@ -55,7 +59,7 @@ export function firstRunView({ $, node, request }) {
   async function submit(line) {
     if (inFlight) return;
     inFlight = true;
-    freezeChoices();
+    setChoicesDisabled(true);
     answerInput.value = '';
     try {
       const result = await request('/api/setup/answer', { line });
@@ -71,6 +75,7 @@ export function firstRunView({ $, node, request }) {
         else await finish();
         return;
       }
+      setChoicesDisabled(false);
       answerInput.focus();
     } catch (failure) {
       error(failure.message);
@@ -101,23 +106,24 @@ export function firstRunView({ $, node, request }) {
     try {
       const written = await request('/api/setup/route', { kind, fields });
       routeForm.hidden = true;
-      if (written.written === 'store') {
-        paragraph('The key never enters this page. Run this one command in a terminal and type the key at the prompt it opens:', 'setup-prompt');
-        const command = node('code', written.command, 'setup-command');
-        steps.append(command);
-        paragraph('This page updates as soon as the key is present.', 'setup-hint');
-        await watchReady();
-        return;
-      }
-      if (written.written === 'environment') {
-        paragraph(`This machine has no credential store adapter, so the key comes from an environment variable: set ${written.envName} in your environment before a session.`, 'setup-hint');
-        await finish();
-        return;
-      }
-      await finish();
+      await resumeRoute(written);
     } catch (failure) {
       error(failure.message);
     }
+  }
+
+  async function resumeRoute(written, readiness) {
+    if (written.written === 'store') {
+      paragraph('The key never enters this page. Run this one command in a terminal and type the key at the prompt it opens:', 'setup-prompt');
+      steps.append(node('code', written.command, 'setup-command'));
+      paragraph('This page updates as soon as the key is present.', 'setup-hint');
+      void watchReady();
+      return;
+    }
+    if (written.written === 'environment') {
+      paragraph(`This machine has no credential store adapter, so the key comes from an environment variable: set ${written.envName} in your environment before a session.`, 'setup-hint');
+    }
+    await finish(readiness);
   }
 
   async function watchReady() {
@@ -130,12 +136,12 @@ export function firstRunView({ $, node, request }) {
       let state;
       try { state = await request('/api/setup/readiness', undefined, 'GET'); }
       catch { continue; }
-      if (state.complete) { marker.remove(); await finish(); return; }
+      if (state.complete) { marker.remove(); await finish(state); return; }
     }
   }
 
-  async function finish() {
-    const state = await request('/api/setup/readiness', undefined, 'GET');
+  async function finish(state) {
+    state ??= await request('/api/setup/readiness', undefined, 'GET');
     if (state.complete) {
       finished.hidden = false;
       finished.append(node('p', 'Setup is finished. Start Bloom again and the workspace opens.', 'setup-step'));
@@ -164,8 +170,17 @@ export function firstRunView({ $, node, request }) {
       if (workspace) workspace.hidden = true;
       const page = await request('/api/setup', undefined, 'GET');
       render(page.lines ?? []);
-      if (!page.waiting && page.finished === undefined) paragraph('Reload the page to answer the step again.', 'setup-hint');
-      answerInput.focus();
+      answerForm.hidden = !page.waiting;
+      if (page.finished) {
+        routes = page.routes ?? [];
+        if (page.readiness?.complete) await finish(page.readiness);
+        else if (page.appliedRoute) await resumeRoute(page.appliedRoute, page.readiness);
+        else if (routes.length) showRouteForm();
+        else await finish(page.readiness);
+      } else if (page.waiting) {
+        setChoicesDisabled(false);
+        answerInput.focus();
+      }
     }
   };
 }

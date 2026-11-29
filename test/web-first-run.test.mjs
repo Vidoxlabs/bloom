@@ -259,3 +259,26 @@ test('a platform without an adapter writes the environment name, plainly', async
   assert.equal(config.providers.first.apiKeyEnv, 'BLOOM_FIRST_KEY');
   assert.equal(config.providers.first.apiKeyRef, undefined);
 });
+
+test('a reload returns the pending model route and the result after it is saved', async t => {
+  const controller = createSetupFlowController({ dataDirectory: tempDirectory(t) });
+  const batches = await runFlow(controller, fixtureLines);
+  assert.deepEqual(controller.page().routes, batches.at(-1).routes);
+  assert.equal(controller.page().appliedRoute, null);
+
+  const applied = controller.applyRoute({ kind: 'local-model', fields: { baseURL: base, backendModel: 'fixture-backend' } });
+  assert.deepEqual(controller.page().appliedRoute, applied);
+});
+
+test('looking around leaves setup unfinished and a reload starts the welcome again', async t => {
+  const dataDirectory = tempDirectory(t);
+  const controller = createSetupFlowController({ dataDirectory });
+  const opening = [...controller.page().lines];
+  assert.equal((await controller.answer('2')).lookedAround, true);
+  assert.equal(readAnswers(dataDirectory), null);
+  const page = controller.page();
+  assert.equal(page.waiting, true);
+  assert.deepEqual(page.lines, opening);
+  const next = await controller.answer('1');
+  assert.equal(next.done, false);
+});
