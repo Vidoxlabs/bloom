@@ -60,7 +60,7 @@ records seed owns: the answers, the agent definition, and the autonomy policy.
 
 ### Chat-first web startup
 
-`npm start` opens a persistent Guide chat for first-time and unfinished web setups. Discovery uses a declared on-device provider with a credential-free model list. Guide identifies the scripted demo when no model is available. Configured workspaces keep their setup records, and cloud configs receive `EGRESS_REFUSED`. Starter coding uses an explicitly opened folder and asks before writes. Commands cannot run under the starter policy. The eight steps remain available under advanced setup and in the terminal.
+`npm start` opens a persistent Guide chat for first-time and unfinished web setups. Discovery uses a declared on-device provider with a credential-free model list. Guide identifies the scripted demo when no model is available. Configured workspaces keep their setup records, and cloud configs receive `EGRESS_REFUSED` before setup-state evaluation. Starter coding uses an explicitly opened folder and asks before writes. Commands cannot run under the starter policy. The eight steps remain available under advanced setup and in the terminal. See [ADR 0003](../adr/0003-chat-first-workspace.md).
 
 ## Contract touchpoints
 
@@ -233,7 +233,8 @@ with the product decisions of 2026-11-25.
 
 ## Changes
 
-- `2026-11-29`: Open Guide without setup or model credentials while keeping the eight steps under advanced setup.
+- `2026-11-29`: Open Guide without setup or model credentials while keeping the eight steps under advanced setup (bloom#39).
+- `2026-11-29`: Specify the chat-first web workspace and make the eight-step web flow advanced (bloom#38).
 
 - `2026-11-29`: Ensure `createWebWorkspace` opens first-run (`SETUP_INCOMPLETE`) rather than `EGRESS_REFUSED` when a leftover cloud provider is present with unfinished setup or a non-runnable non-local route (such as `subscription`), while preserving `EGRESS_REFUSED` for a completed `local-model` setup with a cloud config (CAP-22, follow-up to bloom#29).
 - `2026-11-29`: Apply a template only to the selected first-agent kind in interactive
