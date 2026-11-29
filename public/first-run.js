@@ -59,6 +59,7 @@ export function firstRunView({ $, node, request }) {
   async function submit(line) {
     if (inFlight) return;
     inFlight = true;
+    error('');
     setChoicesDisabled(true);
     answerInput.value = '';
     try {
@@ -79,6 +80,7 @@ export function firstRunView({ $, node, request }) {
       answerInput.focus();
     } catch (failure) {
       error(failure.message);
+      setChoicesDisabled(false);
     } finally {
       inFlight = false;
     }
