@@ -139,8 +139,9 @@ command, finishing in under a second locally.
   the value and an environment name that keeps winning for CI and headless runs.
 - `CAP-22.3` (`bloom`, milestone `M3`, status `landed`): sessions gated on completed setup
   and the chosen autonomy level, with every question naming its setting; the coding loop's
-  gate calls seed's `decide`, commands classify upward to external, the headless flag can
-  only narrow, and the web workspace refuses real turns without completed setup.
+  gate calls seed's `decide`, commands classify upward to external, and the web workspace
+  refuses real turns without completed setup. In a headless session, `allow-read` grants
+  eligible reads directly and records `headless-allow-read` in the trace.
 - `CAP-22.4` (`bloom`, milestone `M3`, status `landed`): the secret-free end-to-end smoke
   (`npm run smoke`, `scripts/smoke.mjs`): setup from an answers fixture, a refusal case
   without setup, one headless session against a fake chat-completions provider started in
@@ -201,6 +202,10 @@ with the product decisions of 2026-11-25.
   reader accepts (and never written or keyed), the store offer appears only where the
   platform has an adapter (otherwise the copy names the environment variable), and the
   doctor's key row reports by route kind, reading presence only.
+- `CAP-22.3`: `test/coding-loop.test.mjs` and `test/cli-coding.test.mjs` verify that
+  `allow-read` grants reads that would require approval without emitting a permission
+  event. The runtime tests also verify refusal of writes and commands that would ask,
+  and refusal of reads that would ask under `deny`.
 - The no-default rule is held by the flow (invalid input re-asks, never defaults), the
   answers mode (a missing level is a typed refusal and nothing is written), and the shipped
   script (no selected or default key).
@@ -235,6 +240,8 @@ with the product decisions of 2026-11-25.
   approval gate calling seed's `decide` over the five action classes, cards that quote
   their setting and offer the per-class override, the headless flag that only narrows, and
   the web workspace reading the same readiness (CAP-22, bloom#24).
+- `2026-11-29`: Record `headless-allow-read` without making a permission request
+  (CAP-22, follow-up to bloom#24).
 - `2026-11-28`: Land `CAP-22.2`: the OS credential store for own-key routes, the call-time
   read in the provider adapter, presence checks for readiness and the doctor, and the
   local-model endpoint prompt into the private config (CAP-22, bloom#23).

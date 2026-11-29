@@ -604,7 +604,7 @@
         },
         {
           "id": "CAP-22.3",
-          "title": "Sessions gated on completed setup and the chosen autonomy level, with every question naming its setting",
+          "title": "Sessions gated on completed setup and the chosen autonomy level, with traceable headless read grants",
           "milestone": "M3",
           "status": "landed"
         },
@@ -635,6 +635,8 @@
         "test/setup.test.mjs",
         "test/credential-store.test.mjs",
         "test/session-gate.test.mjs",
+        "test/coding-loop.test.mjs",
+        "test/cli-coding.test.mjs",
         "test/locked-git-pins.test.mjs"
       ],
       "prs": [

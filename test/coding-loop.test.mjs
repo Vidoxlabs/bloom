@@ -252,6 +252,45 @@ test('headless-never-writes', async t => {
   assert.match(readFileSync(join(opened.session.workspace, 'src/range.mjs'), 'utf8'), /value < end/);
 });
 
+const askFirstPolicy = {
+  kind: 'autonomy.policy', schema: 1, id: 'policy-fixture', level: 1,
+  overrides: {}, standingRules: [], spendBudget: null
+};
+
+test('headless allow-read records the flag without requesting permission', async t => {
+  const provider = scriptedProvider([
+    action('workspace.file.read', { path: 'src/range.mjs' }),
+    action('workspace.file.write', { path: 'NOTES.md', content: 'x' }),
+    action('workspace.shell.execute', testCommand),
+    action('run.answer.create', { text: 'Read only.' }),
+  ]);
+  const opened = await session(t, { provider, headless: true,
+    runtime: { policy: askFirstPolicy, headlessApprove: 'allow-read' } });
+  const { events, ending } = await opened.run('Inspect the project.');
+  assert.equal(ending.status, 'finished');
+  assert.equal(events.some(event => event.type === 'permission.requested'), false);
+  assert.deepEqual(rows(events).map(row => [row.toolId, row.status, row.approval]), [
+    ['workspace.file.read', 'completed', 'headless-allow-read'],
+    ['workspace.file.write', 'refused', 'headless'],
+    ['workspace.shell.execute', 'refused', 'headless'],
+    ['run.answer.create', 'completed', 'headless-allow-read'],
+  ]);
+  assert.match(provider.prompts.at(-1), /this run is headless, and your autonomy setting asks before writes/);
+  assert.match(provider.prompts.at(-1), /this run is headless, and your autonomy setting asks before commands/);
+  assert.equal(existsSync(join(opened.session.workspace, 'NOTES.md')), false);
+});
+
+test('headless deny refuses a read that needs permission', async t => {
+  const provider = scriptedProvider([action('workspace.file.read', { path: 'src/range.mjs' })]);
+  const opened = await session(t, { provider, headless: true,
+    runtime: { policy: askFirstPolicy, maxSteps: 1 } });
+  const { events } = await opened.run('Inspect the project.');
+  assert.equal(events.some(event => event.type === 'permission.requested'), false);
+  assert.deepEqual(rows(events).map(row => [row.toolId, row.status, row.approval]), [
+    ['workspace.file.read', 'refused', 'headless'],
+  ]);
+});
+
 test('trace-row-per-call-without-file-contents', async t => {
   await withoutNetwork(t);
   const opened = await session(t, { provider: scriptedProvider(), stable: true });
