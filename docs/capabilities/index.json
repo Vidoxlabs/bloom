@@ -591,7 +591,7 @@
       "slices": [
         {
           "id": "CAP-22.1",
-          "title": "The scripted first-run setup in the terminal, with answers and template modes, the three stored records, and typed readiness",
+          "title": "Scripted first-run setup with matching-kind templates, answers files, stored records, and typed readiness",
           "milestone": "M3",
           "status": "landed"
         },
