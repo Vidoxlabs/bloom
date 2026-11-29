@@ -100,7 +100,12 @@ test('demo-session-export-is-byte-stable', async t => {
   assert.equal(texts[0], texts[1]);
   assert.doesNotMatch(texts[0], /bloom-loop-|[/\\]tmp[/\\]|[/\\]var[/\\]folders/);
   if (process.env.BLOOM_UPDATE_FIXTURES === '1') writeFileSync(fixtureFile, texts[0]);
-  assert.equal(texts[0], readFileSync(fixtureFile, 'utf8'));
+  const fixture = readFileSync(fixtureFile, 'utf8');
+  const { seedPin: fixturePin } = JSON.parse(fixture.split('\n', 1)[0]);
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const expectedPin = pkg.dependencies['@vidoxlabs/seed'].split('#').at(-1);
+  const expected = fixture.replace(`"seedPin":"${fixturePin}"`, `"seedPin":"${expectedPin}"`);
+  assert.equal(texts[0], expected);
 });
 
 test('coding-loop-finishes-via-run-answer-create', async t => {
@@ -245,6 +250,45 @@ test('headless-never-writes', async t => {
   assert.deepEqual(rows(events).map(row => row.status), ['completed', 'refused', 'refused', 'refused', 'completed']);
   assert.equal(existsSync(join(opened.session.workspace, 'NOTES.md')), false);
   assert.match(readFileSync(join(opened.session.workspace, 'src/range.mjs'), 'utf8'), /value < end/);
+});
+
+const askFirstPolicy = {
+  kind: 'autonomy.policy', schema: 1, id: 'policy-fixture', level: 1,
+  overrides: {}, standingRules: [], spendBudget: null
+};
+
+test('headless allow-read records the flag without requesting permission', async t => {
+  const provider = scriptedProvider([
+    action('workspace.file.read', { path: 'src/range.mjs' }),
+    action('workspace.file.write', { path: 'NOTES.md', content: 'x' }),
+    action('workspace.shell.execute', testCommand),
+    action('run.answer.create', { text: 'Read only.' }),
+  ]);
+  const opened = await session(t, { provider, headless: true,
+    runtime: { policy: askFirstPolicy, headlessApprove: 'allow-read' } });
+  const { events, ending } = await opened.run('Inspect the project.');
+  assert.equal(ending.status, 'finished');
+  assert.equal(events.some(event => event.type === 'permission.requested'), false);
+  assert.deepEqual(rows(events).map(row => [row.toolId, row.status, row.approval]), [
+    ['workspace.file.read', 'completed', 'headless-allow-read'],
+    ['workspace.file.write', 'refused', 'headless'],
+    ['workspace.shell.execute', 'refused', 'headless'],
+    ['run.answer.create', 'completed', 'headless-allow-read'],
+  ]);
+  assert.match(provider.prompts.at(-1), /this run is headless, and your autonomy setting asks before writes/);
+  assert.match(provider.prompts.at(-1), /this run is headless, and your autonomy setting asks before commands/);
+  assert.equal(existsSync(join(opened.session.workspace, 'NOTES.md')), false);
+});
+
+test('headless deny refuses a read that needs permission', async t => {
+  const provider = scriptedProvider([action('workspace.file.read', { path: 'src/range.mjs' })]);
+  const opened = await session(t, { provider, headless: true,
+    runtime: { policy: askFirstPolicy, maxSteps: 1 } });
+  const { events } = await opened.run('Inspect the project.');
+  assert.equal(events.some(event => event.type === 'permission.requested'), false);
+  assert.deepEqual(rows(events).map(row => [row.toolId, row.status, row.approval]), [
+    ['workspace.file.read', 'refused', 'headless'],
+  ]);
 });
 
 test('trace-row-per-call-without-file-contents', async t => {

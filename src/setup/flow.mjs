@@ -12,6 +12,11 @@ export const IDENTITY_PROMPTS = Object.freeze([
   ['first-agent-job', 'What is its job']
 ]);
 
+/** A template applies only to the first-agent kind the person chose. */
+export function matchesFirstAgentTemplate(template, choice) {
+  return Boolean(template && choice && choice !== 'blank' && (template.template ?? template.id) === choice);
+}
+
 function isMulti(stepId) {
   return Object.hasOwn(MULTI_MIN, stepId);
 }
@@ -112,7 +117,7 @@ export async function runSetupFlow({ script, input, output, template = null, exi
       renderStep(output, step, position, total);
       const pick = await ask(step, () => input(), output);
       answers[step.id] = pick;
-      if (pick !== 'blank' && template && (template.template ?? template.id) === pick) {
+      if (matchesFirstAgentTemplate(template, pick)) {
         // A template prefill: Enter keeps the template's own words.
         for (const [key, prompt] of IDENTITY_PROMPTS) {
           output(`${prompt} (Enter keeps the template's words):`);

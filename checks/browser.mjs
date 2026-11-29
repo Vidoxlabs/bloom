@@ -5,6 +5,51 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { startDemo } from './network.mjs';
 
+test('first-run choices recover from a rejected answer and reload', async t => {
+  const host = await startDemo(t, { demo: false });
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(host);
+  const begin = page.getByRole('button', { name: /Begin setup/ }).first();
+  await begin.click({ timeout: 3000 });
+  const localModel = page.getByRole('button', { name: /Use a model on this machine/ });
+  await localModel.waitFor({ timeout: 3000 });
+  const answer = page.getByLabel('Your answer');
+  await answer.fill('99');
+  await answer.press('Enter');
+  await page.getByText('Enter the numbers of your choices, separated by spaces.').waitFor({ timeout: 3000 });
+  assert.equal(await localModel.isEnabled(), true);
+  assert.equal(await begin.isEnabled(), false);
+
+  await page.reload();
+  await localModel.waitFor({ timeout: 3000 });
+  assert.equal(await localModel.isEnabled(), true);
+  assert.equal(await begin.isEnabled(), false);
+});
+
+test('first-run reload resumes model configuration after the last answer', async t => {
+  const host = await startDemo(t, { demo: false });
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(host);
+  const answer = page.getByLabel('Your answer');
+  const lines = ['1', '3', '1', '5', '2', '', '4', 'Scout', 'Curious', 'Summarize', '1'];
+  for (const line of lines) {
+    await answer.fill(line, { timeout: 3000 });
+    await Promise.all([
+      page.waitForResponse((response) => new URL(response.url()).pathname === '/api/setup/answer', { timeout: 3000 }),
+      answer.press('Enter'),
+    ]);
+  }
+  const route = page.getByRole('heading', { name: 'A model on this machine' });
+  await route.waitFor({ timeout: 3000 });
+  await page.reload();
+  await route.waitFor({ timeout: 3000 });
+  assert.equal(await answer.isHidden(), true);
+});
+
 test('a person can brief a team, open its reviewed file and return on a phone', async t => {
   const host = await startDemo(t);
   const browser = await chromium.launch();

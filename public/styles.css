@@ -136,3 +136,14 @@ pre { font: inherit; overflow-wrap: anywhere; max-height: 55vh; overflow: auto; 
 .output-viewer summary { color: var(--vi-colors-text-content-secondary-base); font-size: var(--vi-typography-typography-size-sm-base); }
 .tool-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--vi-space-gap-compact-default); }
 .tool-title .hint { margin-inline-start: 0; }
+
+/* First-run setup: the same flow the terminal renders, as a screen. */
+#first-run.first-run { display: grid; gap: var(--vi-space-gap-spacious-default); max-width: 48rem; margin-inline: auto; padding: var(--vi-space-gap-spacious-default); }
+#first-run .transcript { min-height: 40vh; }
+#first-run-steps { display: grid; gap: var(--vi-space-gap-dense-default); justify-items: start; overflow-wrap: anywhere; }
+#first-run-steps .setup-step { margin-block: var(--vi-space-gap-spacious-default) 0; }
+#first-run-steps .setup-hint { color: var(--vi-colors-text-content-secondary-base); font-size: var(--vi-typography-typography-size-sm-base); }
+#first-run-steps .setup-prompt { margin-block-start: var(--vi-space-gap-compact-default); }
+#first-run-steps .choice { display: block; }
+#first-run-steps .setup-command { display: block; padding: var(--vi-space-gap-compact-default); background: var(--vi-colors-surface-background-tertiary-base); border-radius: 4px; overflow-wrap: anywhere; user-select: all; }
+#first-run .composer input { inline-size: 100%; }

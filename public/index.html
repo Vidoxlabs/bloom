@@ -11,6 +11,26 @@
 </head>
 <body>
   <header class="masthead"><a class="brand" href="/">bloom</a><span id="runtime" class="runtime">Connecting</span></header>
+  <main id="first-run" class="first-run" hidden aria-label="First-run setup">
+    <section class="conversation" aria-label="Setup steps">
+      <div class="conversation-head"><div class="session-heading"><h1 id="first-run-title">First-run setup</h1><p class="path">Nothing is preselected. Every choice is yours.</p></div></div>
+      <div class="transcript" id="first-run-steps" role="log" aria-label="Setup conversation"></div>
+      <form class="composer" id="first-run-answer">
+        <label class="sr-only" for="first-run-line">Your answer</label>
+        <input id="first-run-line" placeholder="Type the number of your choice, your answer, or nothing for none" autocomplete="off">
+        <div class="composer-controls"><button class="primary" type="submit">Answer</button></div>
+      </form>
+      <form class="composer stack inset" id="first-run-route" hidden>
+        <h2 id="first-run-route-title">Your model route</h2>
+        <label id="first-run-provider-name" hidden>Name this provider<input id="first-run-name" placeholder="lowercase, digits, dashes" autocomplete="off"></label>
+        <label>The endpoint base it serves<input id="first-run-endpoint" placeholder="The address the endpoint prints" autocomplete="off"></label>
+        <label>The model id it serves<input id="first-run-model" placeholder="The id the endpoint serves" autocomplete="off"></label>
+        <div class="composer-controls"><button class="primary" type="submit">Save the route</button></div>
+      </form>
+      <p id="first-run-finished" role="status" hidden></p>
+      <p id="first-run-error" role="alert" class="error" hidden></p>
+    </section>
+  </main>
   <main class="layout">
     <aside class="sessions" aria-label="Workspaces">
       <div class="section-head"><h2>Workspaces</h2><button id="new-session" class="quiet" aria-expanded="false" aria-controls="session-form">+ New</button></div>

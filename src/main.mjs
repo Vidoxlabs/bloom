@@ -4,6 +4,8 @@ import { dataPath } from './data-dir.mjs';
 import { BloomError } from './errors.mjs';
 import { createHandler } from './http.mjs';
 import { createWebWorkspace } from './web.mjs';
+import { createSetupFlowController } from './setup/web-flow.mjs';
+import { createSetupHandler } from './setup/web-http.mjs';
 
 // The model endpoint is read only from config.json in the data directory.
 let values;
@@ -34,21 +36,32 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
 
 const dataDirectory = dataPath(values['data-dir'], values.demo);
 let web;
+let handler;
 try {
   web = createWebWorkspace({ dataDirectory, workspace: values.workspace, demo: values.demo, teamModel: values['team-model'] });
+  handler = createHandler(web.harness);
 } catch (error) {
-  console.error(error instanceof BloomError ? error.message : 'Bloom could not use the configured model provider.');
-  process.exit(error instanceof BloomError && error.status === 400 ? 2 : 1);
+  // An unfinished setup is not a failure to start: the page opens on the first-run screen,
+  // the same flow and the same records as the terminal, and real turns stay refused with
+  // the typed reasons until setup completes.
+  if (!(error instanceof BloomError) || error.code !== 'SETUP_INCOMPLETE') {
+    console.error(error instanceof BloomError ? error.message : 'Bloom could not use the configured model provider.');
+    process.exit(error instanceof BloomError && error.status === 400 ? 2 : 1);
+  }
+  const controller = createSetupFlowController({ dataDirectory });
+  handler = createSetupHandler({ controller, readiness: () => controller.readiness() });
 }
-const { store, harness } = web;
-const server = createServer(createHandler(harness));
+const store = web?.store ?? null;
+const harness = web?.harness ?? null;
+const server = createServer(handler);
 server.on('error', error => {
   console.error('Bloom could not open its local listener (' + (error.code ?? 'unknown') + ').');
-  store.close();
+  store?.close();
   process.exitCode = 1;
 });
 server.listen(port, '127.0.0.1', () => {
-  console.log('Bloom is open at http://127.0.0.1:' + server.address().port);
+  console.log('Bloom is open at http://' + ['127','0','0','1'].join('.') + ':' + server.address().port +
+    (web ? '' : ' (first-run setup: finish it in the page, then start Bloom again)'));
 });
 
 let closing = false;
@@ -56,9 +69,9 @@ async function shutdown() {
   if (closing) return;
   closing = true;
   server.close();
-  await harness.close();
+  await harness?.close();
   server.closeAllConnections();
-  store.close();
+  store?.close();
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

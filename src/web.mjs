@@ -14,18 +14,23 @@ import { setupReadiness } from './setup/readiness.mjs';
 export function createWebWorkspace({ dataDirectory, workspace, demo = false, teamModel, env = process.env, fetcher } = {}) {
   let settings = { demo, model: teamModel, env };
   if (!demo) {
-    const provider = readTerminalProvider(dataDirectory);
-    if (provider && !provider.local) {
-      throw new BloomError('EGRESS_REFUSED', 'The configured provider is marked cloud, and the web workspace runs local providers only.');
-    }
-    // The web workspace reads the same completed setup and the same policy as the
-    // terminal: without a completed setup it refuses real turns, with the typed reasons.
+    // Check setup readiness first so an incomplete setup (such as an unstored own-key
+    // credential) reopens first-run instead of failing on cloud refusal, while a completed
+    // setup with a cloud provider still refuses with EGRESS_REFUSED.
     const state = setupReadiness({ dataDirectory });
+    const provider = readTerminalProvider(dataDirectory);
     if (!state.complete) {
+      if (provider && !provider.local && state.answers?.review?.finished === true &&
+          !state.routes.some(route => route.kind === 'api-key' && !route.runnable)) {
+        throw new BloomError('EGRESS_REFUSED', 'The configured provider is marked cloud, and the web workspace runs local providers only.');
+      }
       throw new BloomError('SETUP_INCOMPLETE',
         'Setup is not complete, so the web workspace runs no model turns:\n' +
         state.reasons.map(reason => `- ${reason.code}: ${reason.detail}`).join('\n') +
         '\nRun bloom setup in a terminal first.');
+    }
+    if (provider && !provider.local) {
+      throw new BloomError('EGRESS_REFUSED', 'The configured provider is marked cloud, and the web workspace runs local providers only.');
     }
     if (provider) {
       const selection = terminalSelection(provider);

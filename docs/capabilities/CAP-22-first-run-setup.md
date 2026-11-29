@@ -43,7 +43,8 @@ records seed owns: the answers, the agent definition, and the autonomy policy.
   those shapes.
 - `bloom setup --answers FILE` completes setup from a file, for scripts and CI, and the file
   still has to name a level explicitly. `bloom setup --template FILE` starts from a template
-  that fits seed's contract; the level and the routes stay the person's choices.
+  that fits seed's contract when its kind matches the selected first-agent kind. Both
+  setup modes use that rule for template provenance, tool scope, and instructions.
 - `bloom setup --status [--json]` reports typed reasons: setup not run, setup incomplete,
   definition or policy outside the contract, no model route, no route that can answer
   (a subscription route is typed as not runnable yet), and seed's own readiness reasons.
@@ -94,6 +95,7 @@ In `test/setup.test.mjs`:
 - `an answers file must name an explicit level`
 - `an answers file with a choice the script does not offer is refused`
 - `a template that fits seed pre-fills the first agent and passes its tool scope`
+- `the setup command only copies template settings for the chosen first-agent kind`
 - `a template outside seed's contract is refused with its reasons`
 - `setup writes three records that validate and hold no key or endpoint`
 - `readiness reports typed reasons and completes with a local provider`
@@ -137,8 +139,9 @@ command, finishing in under a second locally.
   the value and an environment name that keeps winning for CI and headless runs.
 - `CAP-22.3` (`bloom`, milestone `M3`, status `landed`): sessions gated on completed setup
   and the chosen autonomy level, with every question naming its setting; the coding loop's
-  gate calls seed's `decide`, commands classify upward to external, the headless flag can
-  only narrow, and the web workspace refuses real turns without completed setup.
+  gate calls seed's `decide`, commands classify upward to external, and the web workspace
+  refuses real turns without completed setup. In a headless session, `allow-read` grants
+  eligible reads directly and records `headless-allow-read` in the trace.
 - `CAP-22.4` (`bloom`, milestone `M3`, status `landed`): the secret-free end-to-end smoke
   (`npm run smoke`, `scripts/smoke.mjs`): setup from an answers fixture, a refusal case
   without setup, one headless session against a fake chat-completions provider started in
@@ -174,12 +177,23 @@ with the product decisions of 2026-11-25.
 
 ## Evidence
 
-- `npm test`: 196 tests on this branch, 195 passing and one synthetic round trip that
+- `CAP-22.1`: `test/setup.test.mjs` exercises the three public Vivarium templates in both
+  setup modes. Matching kinds retain template settings. A different kind or a blank agent
+  saves an empty tool scope and instruction list with no template provenance.
+- `test/locked-git-pins.test.mjs` rejects the historical seed lock drift from bloom#22 and a stale revision with the same version. Verify Bloom compares exact Git revisions and uses `npm ci` to verify the setup and workspace dependencies in the committed lockfile.
+- `npm test`: 237 tests on this branch, 236 passing and one synthetic round trip that
   runs only on the Windows CI runner (166 at `CAP-22.1`, 177 at `CAP-22.2`, 184 at
-  `CAP-22.3`, 185 at `CAP-22.4`, 190 at `CAP-22.5`; `CAP-22.6` adds the adapter cases).
-  `npm run test:network` passes. The real-session suites complete
+  `CAP-22.3`, 185 at `CAP-22.4`, 190 at `CAP-22.5`, 196 at `CAP-22.6`; `CAP-22.7` adds
+  the web first-run cases). `npm run test:network` passes. The real-session suites complete
   setup in their fixtures first, because real sessions now refuse to start without it; the
   recorded byte-stable session fixture regenerates with the card's setting line.
+- The web reload case checks that the first answer omits the welcome step already
+  shown on the page and that a reload still displays the full transcript.
+- The browser checks cover resuming the unfinished model route after reload and using the
+  current step's choices after a rejected answer. Controller tests also cover reloading
+  after looking around, preserving the instructions for a saved route, trimming own-key
+  provider names, requiring local endpoints on the web own-key form, and resuming
+  first-run before cloud refusal when setup is incomplete.
 - `npm run smoke`: the whole path in one command, observed locally in 0.31 seconds with
   no secret read or sent and no network beyond the loopback server the script itself
   starts; CI runs it on every desktop after the test suite. The store tests run against a stubbed store command
@@ -195,6 +209,10 @@ with the product decisions of 2026-11-25.
   reader accepts (and never written or keyed), the store offer appears only where the
   platform has an adapter (otherwise the copy names the environment variable), and the
   doctor's key row reports by route kind, reading presence only.
+- `CAP-22.3`: `test/coding-loop.test.mjs` and `test/cli-coding.test.mjs` verify that
+  `allow-read` grants reads that would require approval without emitting a permission
+  event. The runtime tests also verify refusal of writes and commands that would ask,
+  and refusal of reads that would ask under `deny`.
 - The no-default rule is held by the flow (invalid input re-asks, never defaults), the
   answers mode (a missing level is a typed refusal and nothing is written), and the shipped
   script (no selected or default key).
@@ -207,6 +225,19 @@ with the product decisions of 2026-11-25.
 
 ## Changes
 
+- `2026-11-29`: Apply a template only to the selected first-agent kind in interactive
+  setup and answers-file setup (CAP-22, follow-up to bloom#22).
+- `2026-11-29`: Verify the committed dependency pins and lockfile used by first-run setup, following the lock repair in bloom#27 (CAP-22).
+- `2026-11-28`: Land `CAP-22.7`: the web first-run screen. An unfinished setup opens the
+  local workspace on the same eight steps over the same flow module, writes the same
+  records through the same store functions, refuses real turns with the typed reasons,
+  preselects nothing (autonomy included), and never takes a key: an own-key route shows
+  the one terminal command that runs the operating system's own prompt and the screen
+  reports when the key is present; a platform without an adapter names the environment
+  setting. Each submitted answer returns the new lines for that step, and a reload
+  still shows the full transcript. A reload resumes pending model configuration or
+  opens the welcome again after looking around. Rejected answers keep the current
+  choices enabled for the next try (CAP-22, bloom#29).
 - `2026-11-28`: Land `CAP-22.6`: the Windows credential store adapter. A helper child
   process prompts through the window's own hidden input and writes a generic credential
   through the Windows credential API, so the value never rides a command line; presence
@@ -226,6 +257,8 @@ with the product decisions of 2026-11-25.
   approval gate calling seed's `decide` over the five action classes, cards that quote
   their setting and offer the per-class override, the headless flag that only narrows, and
   the web workspace reading the same readiness (CAP-22, bloom#24).
+- `2026-11-29`: Record `headless-allow-read` without making a permission request
+  (CAP-22, follow-up to bloom#24).
 - `2026-11-28`: Land `CAP-22.2`: the OS credential store for own-key routes, the call-time
   read in the provider adapter, presence checks for readiness and the doctor, and the
   local-model endpoint prompt into the private config (CAP-22, bloom#23).
