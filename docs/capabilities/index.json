@@ -631,6 +631,12 @@
           "title": "The web first-run screen: shared setup records, resumable transcript and model configuration, and no key entry on the page",
           "milestone": "M3",
           "status": "landed"
+        },
+        {
+          "id": "CAP-22.8",
+          "title": "Open a guide chat before setup and offer resumable personalization",
+          "milestone": "M3",
+          "status": "proposed"
         }
       ],
       "toolIds": [],

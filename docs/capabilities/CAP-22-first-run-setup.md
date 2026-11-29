@@ -58,6 +58,12 @@ records seed owns: the answers, the agent definition, and the autonomy policy.
 - A local-model route takes its endpoint through a setup prompt into the private config
   file; the first route the person chose that needs configuring is the one configured.
 
+### Chat-first start (specified)
+
+A new web workspace opens a chat with Guide. The eight steps stay available through
+`Advanced setup` and the terminal. See [ADR 0003](../adr/0003-chat-first-workspace.md)
+for the proposed runtime, safety and migration rules.
+
 ## Contract touchpoints
 
 - `bloom`: this repository's `src/setup/` (the script copy, the flow, the answers mode, the
@@ -131,6 +137,8 @@ And `scripts/smoke.mjs`, run by `npm run smoke` in CI (`CAP-22.4`): the whole pa
 command, finishing in under a second locally.
 
 ## Slices
+
+- `CAP-22.8` (`bloom`, milestone `M3`, status `proposed`): Guide chat and optional conversational personalization.
 
 - `CAP-22.1` (`bloom`, milestone `M3`, status `landed`): the scripted first-run setup, the
   answers and template modes, the three stored records, and typed readiness.
@@ -224,6 +232,8 @@ with the product decisions of 2026-11-25.
   seed's merged contracts; the corpus reconciliation stays open.
 
 ## Changes
+
+- `2026-11-29`: Specify the chat-first web workspace and make the eight-step web flow advanced.
 
 - `2026-11-29`: Ensure `createWebWorkspace` opens first-run (`SETUP_INCOMPLETE`) rather than `EGRESS_REFUSED` when a leftover cloud provider is present with unfinished setup or a non-runnable non-local route (such as `subscription`), while preserving `EGRESS_REFUSED` for a completed `local-model` setup with a cloud config (CAP-22, follow-up to bloom#29).
 - `2026-11-29`: Apply a template only to the selected first-agent kind in interactive
