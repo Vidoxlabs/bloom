@@ -67,3 +67,35 @@ test('web-usage-counts-and-diff-output-have-readable-roles', async () => {
   assert.equal(output.attributes['aria-label'], 'Diff');
   assert.equal(output.children[1].children[0].textContent, '<b>unchanged markup</b>');
 });
+
+test('approval cards name the governing setting and preserve option scopes', async () => {
+  const { approvalCard } = await import('../public/workspace-view.js');
+  const dom = {
+    activeElement: null,
+    createElement(tag) {
+      return {
+        tag, attributes: {}, children: [],
+        setAttribute(key, value) { this.attributes[key] = value; },
+        append(...child) { this.children.push(...child); },
+        contains(element) { return this.children.includes(element); },
+      };
+    },
+  };
+  const choices = [];
+  const options = [
+    { id: 'once', kind: 'allow_once', label: 'Allow once' },
+    { id: 'always', kind: 'allow_always', label: 'Always allow' },
+    { id: 'class', kind: 'allow_class', label: 'Always allow for this kind' },
+    { id: 'never', kind: 'reject_once', label: 'Reject' },
+  ];
+  const { card, actions } = approvalCard({ id: 'first', title: 'Write notes', options,
+    detail: 'Starter safety. Change: settings.autonomy.level\nWrite notes to the open folder.' },
+  id => choices.push(id), dom);
+  assert.equal(card.attributes['aria-labelledby'], 'approval-title-first approval-action-first');
+  assert.equal(card.children[2].textContent, 'Starter safety. Change: settings.autonomy.level');
+  assert.equal(card.children[3].textContent, 'Write notes to the open folder.');
+  assert.deepEqual(actions.children.map(button => button.textContent), ['Allow once', 'Allow always', 'Always allow for this kind', 'Refuse']);
+  await actions.children[1].onclick();
+  assert.deepEqual(choices, ['always']);
+  assert.ok(actions.children.every(button => button.disabled));
+});
