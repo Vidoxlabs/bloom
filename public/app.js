@@ -457,6 +457,8 @@ function clearStarter() {
   $('advanced-setup').hidden = true;
 }
 
+let advanced;
+
 async function applyWorkspaceInfo() {
   const info = await request('/api/info');
   const guide = info.starter;
@@ -467,13 +469,13 @@ async function applyWorkspaceInfo() {
   if (guide) showStarter(guide);
   else clearStarter();
   if (info.advancedSetup && guide) {
-    const advanced = firstRunView({ $, node, request });
+    advanced ??= firstRunView({ $, node, request });
     const button = $('advanced-setup');
     button.hidden = false;
     button.textContent = guide.resume ? 'Resume advanced setup' : 'Advanced setup';
     button.onclick = () => advanced.open();
     $('leave-advanced-setup').onclick = async () => {
-      $('first-run').hidden = true;
+      advanced?.close();
       document.querySelector('main.layout:not(#first-run)').hidden = false;
       try {
         const refreshed = await applyWorkspaceInfo();

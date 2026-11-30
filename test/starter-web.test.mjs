@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { mkdtempSync, readFileSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
+import { createHandler } from '../src/http.mjs';
 import { createWebWorkspace } from '../src/web.mjs';
 import { action, scriptedProvider } from './fixtures/demo-provider.mjs';
 import { openCodingSession } from './fixtures/coding-session.mjs';
+import { completeSetup } from './helpers/setup-records.mjs';
+
+const removeOptions = { recursive: true, force: true, maxRetries: 10, retryDelay: 50 };
+const removeDir = (dir) => rmSync(dir, removeOptions);
 
 function directory() {
   const data = realpathSync(mkdtempSync(join(process.cwd(), '.starter-test-')));
@@ -29,7 +35,7 @@ test('a new workspace answers in the labelled scripted Guide and reuses its tran
   await first.harness.close();
   first.store.close();
   const second = createWebWorkspace({ dataDirectory });
-  t.after(async () => { await second.harness.close(); second.store.close(); rmSync(dataDirectory, { recursive: true, force: true }); });
+  t.after(async () => { await second.harness.close(); second.store.close(); removeDir(dataDirectory); });
   assert.equal(second.starter.snapshot().sessionId, sessionId);
   assert.equal(second.store.listSessions().filter(session => session.adapter === 'guide').length, 1);
   assert.equal(second.store.eventsAfter(sessionId, 0).filter(event => event.type === 'assistant.delta').length, 1);
@@ -49,7 +55,7 @@ test('the Guide uses the detected model without forwarding an arbitrary model ov
       return Response.json({ choices: [{ message: { content: 'A device reply.' }, finish_reason: 'stop' }] });
     }
   });
-  t.after(async () => { await web.harness.close(); web.store.close(); rmSync(dataDirectory, { recursive: true, force: true }); });
+  t.after(async () => { await web.harness.close(); web.store.close(); removeDir(dataDirectory); });
   const { sessionId, mode } = web.starter.snapshot();
   assert.equal(mode, 'local');
   web.harness.start(sessionId, { text: 'Hello', model: 'unexpected-cloud' });
@@ -85,7 +91,7 @@ test('starter coding reads the opened folder, asks before writes, and keeps comm
     assert.ok(events.some(event => event.type === 'tool.updated' && event.data.toolId === 'workspace.shell.execute' && event.data.status === 'refused'));
   } finally {
     await opened.close();
-    rmSync(workspace, { recursive: true, force: true });
+    removeDir(workspace);
   }
 });
 
@@ -123,7 +129,7 @@ test('a declared model only receives a credential-free listing request and can s
   } finally {
     await second.harness.close();
     second.store.close();
-    rmSync(dataDirectory, { recursive: true, force: true });
+    removeDir(dataDirectory);
   }
 });
 
@@ -143,6 +149,63 @@ test('a partial advanced record is preserved and opens Guide with a resume entry
   } finally {
     await web.harness.close();
     web.store.close();
-    rmSync(dataDirectory, { recursive: true, force: true });
+    removeDir(dataDirectory);
   }
+});
+
+test('unfinished HTTP workspace refuses team and non-Guide sessions, and Guide adopts the configured model after setup', async t => {
+  const dataDirectory = directory();
+  const loopback = ['127', '0', '0', '1'].join('.');
+  const requests = [];
+  const fetcher = async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    return Response.json({ choices: [{ message: { content: 'Configured local reply.' }, finish_reason: 'stop' }] });
+  };
+  const web = createWebWorkspace({ dataDirectory, fetcher });
+  const server = createServer(createHandler(web.harness, { starter: web.starter }));
+  await new Promise((resolve) => server.listen(0, loopback, resolve));
+  const origin = 'http://' + loopback + ':' + server.address().port;
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    await web.harness.close();
+    web.store.close();
+    removeDir(dataDirectory);
+  });
+
+  const teamAttempt = await fetch(origin + '/api/teams', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Early team' }),
+  });
+  assert.equal(teamAttempt.status, 409);
+  assert.equal((await teamAttempt.json()).code, 'SETUP_INCOMPLETE');
+
+  const sessionAttempt = await fetch(origin + '/api/sessions', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}),
+  });
+  assert.equal(sessionAttempt.status, 409);
+  assert.equal((await sessionAttempt.json()).code, 'SETUP_INCOMPLETE');
+
+  // Even a pre-existing non-Guide session cannot run turns before setup finishes.
+  const stale = web.store.createSession({ workspace: dataDirectory, adapter: 'coding', model: null });
+  const turnAttempt = await fetch(origin + '/api/sessions/' + stale.id + '/turns', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: 'Run anyway' }),
+  });
+  assert.equal(turnAttempt.status, 409);
+  assert.equal((await turnAttempt.json()).code, 'SETUP_INCOMPLETE');
+
+  // Complete setup on disk with a local provider and trigger activation via /api/info.
+  completeSetup(dataDirectory, { level: 3 });
+  writeFileSync(join(dataDirectory, 'config.json'), JSON.stringify({
+    version: 1,
+    providers: { first: { kind: 'chat-completions', baseURL: 'http://' + loopback + '/v1', locality: 'local' } },
+    models: { aliases: [{ alias: 'default', backendModel: 'configured-local', workload: 'code' }], default: 'default' },
+  }));
+  const info = await (await fetch(origin + '/api/info')).json();
+  assert.equal(info.starter, undefined);
+
+  const guideId = web.store.ensureGuideSession('');
+  const events = await turn(web, guideId, 'Are you using the configured model?');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].model, 'configured-local');
+  assert.ok(events.some(event => event.type === 'assistant.delta' && event.data.text === 'Configured local reply.'));
 });

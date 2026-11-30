@@ -19,6 +19,7 @@ export function firstRunView({ $, node, request }) {
   let routes = [];
   let activeChoices = [];
   let watching = false;
+  let watchToken = 0;
   let inFlight = false;
 
   function error(message = '') {
@@ -131,15 +132,23 @@ export function firstRunView({ $, node, request }) {
   async function watchReady() {
     if (watching) return;
     watching = true;
+    const token = watchToken;
     const marker = node('p', 'Waiting for the key…', 'setup-hint');
     steps.append(marker);
     for (;;) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
+      if (token !== watchToken || screen.hidden) { watching = false; return; }
       let state;
       try { state = await request('/api/setup/readiness', undefined, 'GET'); }
       catch { continue; }
+      if (token !== watchToken || screen.hidden) { watching = false; return; }
       if (state.complete) {
-      finished.replaceChildren(); marker.remove(); await finish(state); return; }
+        watching = false;
+        finished.replaceChildren();
+        marker.remove();
+        await finish(state);
+        return;
+      }
     }
   }
 
@@ -159,16 +168,23 @@ export function firstRunView({ $, node, request }) {
     steps.append(missing);
   }
 
-  answerForm.addEventListener('submit', (event) => {
+  answerForm.onsubmit = (event) => {
     event.preventDefault();
     // An empty line is a real answer to the context-routes step (none); every other
     // step re-asks it, the same rule the terminal applies.
     submit(answerInput.value.trim());
-  });
-  routeForm.addEventListener('submit', applyRoute);
+  };
+  routeForm.onsubmit = applyRoute;
 
   return {
+    close() {
+      watchToken += 1;
+      watching = false;
+      screen.hidden = true;
+    },
     async open() {
+      watchToken += 1;
+      watching = false;
       screen.hidden = false;
       steps.replaceChildren();
       finished.replaceChildren();

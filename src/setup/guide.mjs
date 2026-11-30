@@ -34,19 +34,20 @@ function demoReply(prompt) {
   return label + ' I can show you around or help you start setting up your assistants. Try asking how to connect a model.';
 }
 
-export function createGuideAdapter({ model, history, fetcher }) {
+export function createGuideAdapter({ model, history, fetcher, configuredProvider }) {
   return {
     id: 'guide',
     label: guideTemplate.displayName,
     async run({ prompt, nativeId, sessionId, signal }, hooks) {
-      const local = model();
-      const modelId = local?.model ?? 'demo/guide';
+      const configured = configuredProvider?.();
+      const local = configured ? null : model();
+      const modelId = configured?.defaultModel ?? local?.model ?? 'demo/guide';
       hooks.bind({ nativeId: nativeId ?? sessionId, model: modelId, models: [], resumed: Boolean(nativeId) });
-      if (!local) {
+      if (!configured && !local) {
         hooks.emit('assistant.delta', { text: demoReply(prompt) });
         return { stopReason: 'end_turn' };
       }
-      const provider = adoptProvider(guideProvider(local, fetcher));
+      const provider = configured ? adoptProvider(configured) : adoptProvider(guideProvider(local, fetcher));
       const prior = history(sessionId);
       const result = await provider.generate({
         system: [guideTemplate.job, ...guideTemplate.instructions, 'You have no tools in this chat.'].join(' '),

@@ -96,6 +96,10 @@ test('advanced setup shows load errors visibly and activates a finished route on
   await page.getByRole('button', { name: 'Back to workspace', exact: true }).click({ timeout: 3000 });
 
   await page.getByRole('button', { name: 'Advanced setup', exact: true }).click({ timeout: 3000 });
+  let answerPosts = 0;
+  page.on('request', req => {
+    if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/setup/answer') answerPosts += 1;
+  });
   const answer = page.getByLabel('Your answer');
   for (const line of ['1', '3', '1', '5', '2', '', '4', 'Scout', 'Curious', 'Summarize', '1']) {
     await answer.fill(line, { timeout: 3000 });
@@ -104,6 +108,7 @@ test('advanced setup shows load errors visibly and activates a finished route on
       answer.press('Enter'),
     ]);
   }
+  assert.equal(answerPosts, 11);
   await page.getByRole('heading', { name: 'A model on this machine' }).waitFor({ timeout: 3000 });
   const loopback = ['127', '0', '0', '1'].join('.');
   await page.locator('#first-run-endpoint').fill('http://' + loopback + '/v1');

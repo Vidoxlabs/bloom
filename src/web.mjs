@@ -25,12 +25,13 @@ export function createWebWorkspace({ dataDirectory, workspace, demo = false, tea
     return { ...config, model: teamModel ?? selection.backendModel, env, terminal: true, profile,
       dataDirectory, ...(fetcher ? { fetcher } : {}) };
   }
-  const settings = ready && provider ? configuredSettings(provider) : { demo: demo || !ready, model: teamModel, env };
+  const settings = ready && provider ? configuredSettings(provider) : { demo, model: teamModel, env };
   const { redact, credential: _credential, ...providers } = selectProviders(settings);
   const store = new Store(dataDirectory, { redact });
   const existingGuide = store.listSessions().find(session => session.adapter === 'guide');
   let local = detectedModel ? checkedDeviceModel(detectedModel) : null;
   let starter;
+  const configuredProvider = () => (ready && harness.teams.provider?.defaultModel ? harness.teams.provider : null);
   function setLocal(found) {
     local = found;
     if (!local) {
@@ -47,7 +48,7 @@ export function createWebWorkspace({ dataDirectory, workspace, demo = false, tea
   }
   if (!demo && (!ready || existingGuide)) {
     const sessionId = store.ensureGuideSession('');
-    const guide = createGuideAdapter({ model: () => local, history: id => store.guideHistory(id), fetcher });
+    const guide = createGuideAdapter({ model: () => local, history: id => store.guideHistory(id), fetcher, configuredProvider });
     providers.adapters.push(guide);
     if (!ready) {
       const snapshot = () => ready ? undefined : ({
@@ -70,6 +71,7 @@ export function createWebWorkspace({ dataDirectory, workspace, demo = false, tea
           const next = selectProviders(configuredSettings(config));
           store.redact = next.redact;
           harness.teams.provider = adoptProvider(next.teamProvider);
+          harness.adapters.delete('starter-coding');
           for (const adapter of next.adapters) harness.adapters.set(adapter.id, adapter);
           ready = true;
         },

@@ -134,7 +134,10 @@ export function createHandler(harness, { setup, starter } = {}) {
       if (starter?.snapshot() && method === 'POST' && pathname === '/api/starter/model') {
         return json(response, 200, await starter.connect(await readBody(request)));
       }
-      if (method === 'POST' && pathname === '/api/teams') return json(response, 201, harness.teams.create(await readBody(request)));
+      if (method === 'POST' && pathname === '/api/teams') {
+        if (starter?.snapshot()) throw new BloomError('SETUP_INCOMPLETE', 'Finish setup before creating a team workspace.', 409);
+        return json(response, 201, harness.teams.create(await readBody(request)));
+      }
       if (pathname === '/api/personas') {
         if (method === 'GET') return json(response, 200, harness.teams.personas());
         if (method === 'POST') return json(response, 201, harness.teams.createPersona(await readBody(request)));
@@ -178,7 +181,16 @@ export function createHandler(harness, { setup, starter } = {}) {
       }
       if (pathname === '/api/sessions') {
         if (method === 'GET') return json(response, 200, harness.store.listSessions());
-        if (method === 'POST') return json(response, 201, harness.createSession(await readBody(request)));
+        if (method === 'POST') {
+          const body = await readBody(request);
+          if (starter?.snapshot()) {
+            if (!harness.adapters.has('starter-coding') || (body.adapter && body.adapter !== 'starter-coding')) {
+              throw new BloomError('SETUP_INCOMPLETE', 'Finish setup before creating a coding session.', 409);
+            }
+            return json(response, 201, harness.createSession({ ...body, adapter: 'starter-coding' }));
+          }
+          return json(response, 201, harness.createSession(body));
+        }
       }
       const match = pathRule.exec(pathname);
       if (match) {
@@ -186,7 +198,15 @@ export function createHandler(harness, { setup, starter } = {}) {
         if (method === 'GET' && action === 'events') return stream(request, response, url, harness, sessionId);
         if (method === 'POST') {
           const body = await readBody(request);
-          if (action === 'turns') return json(response, 202, harness.start(sessionId, body));
+          if (action === 'turns') {
+            if (starter?.snapshot()) {
+              const session = harness.store.getSession(sessionId);
+              if (session.adapter !== 'guide' && session.adapter !== 'starter-coding') {
+                throw new BloomError('SETUP_INCOMPLETE', 'Finish setup before running turns outside Guide.', 409);
+              }
+            }
+            return json(response, 202, harness.start(sessionId, body));
+          }
           if (action === 'stop') return json(response, 202, harness.stop(sessionId, body));
           if (permissionId) return json(response, 200, harness.decide(sessionId, permissionId, body));
         }
