@@ -56,7 +56,7 @@ export function personalizationView({ $, node, request, error, onAssistant, onPo
     body.append(node('p', question.prompt, 'personalization-question'));
     if (question.id === 'own-key') {
       body.append(
-        node('p', 'Keys never enter this page. Run this command in a terminal to open the operating system prompt:', 'hint'),
+        node('p', 'Keys never enter this page. For a local key-gated endpoint, run this command in a terminal (for cloud keys, add --allow-cloud with a separate --data-dir and run bloom chat --allow-cloud):', 'hint'),
         node('code', 'bloom setup --own-key', 'setup-command'),
       );
     }
@@ -137,7 +137,7 @@ export function personalizationView({ $, node, request, error, onAssistant, onPo
       body.append(node('p', 'Your personal assistant is saved and ready.', 'personalization-question'));
       if (progress.terminalCommand) {
         body.append(
-          node('p', 'To add your API key later without putting it in the browser, run:', 'hint'),
+          node('p', 'To add a key for a local endpoint later without putting it in the browser, run (add --allow-cloud with a separate --data-dir for terminal-only cloud runs):', 'hint'),
           node('code', progress.terminalCommand, 'setup-command'),
         );
       }

@@ -68,7 +68,7 @@ async function readNonEmpty(input, output, prompt) {
   }
 }
 
-async function readEndpoint(input, output, prompt) {
+async function readEndpoint(input, output, prompt, { localOnly = false } = {}) {
   output(prompt);
   for (;;) {
     const line = await readLine(input);
@@ -77,7 +77,11 @@ async function readEndpoint(input, output, prompt) {
       continue;
     }
     try {
-      inspectEndpoint(line);
+      const { local } = inspectEndpoint(line);
+      if (localOnly && !local) {
+        output('  This workspace keeps to local endpoints. Enter a local address, or re-run with --allow-cloud and a separate --data-dir for terminal-only cloud runs.');
+        continue;
+      }
       return line;
     } catch {
       output('  Use HTTPS, or HTTP only for a local endpoint.');
@@ -114,7 +118,7 @@ export function environmentNameFor(providerName) {
  * @param {{ answers: Record<string, any>, input: () => Promise<string | null>, output: (text: string) => void,
  *   directory: string, tool?: any }} input
  */
-export async function configureRoutes({ answers, input, output, directory, tool = storeTool() }) {
+export async function configureRoutes({ answers, input, output, directory, tool = storeTool(), localOnly = false }) {
   const kinds = answers['model-routes'] ?? [];
   const first = kinds.find((kind) => kind === 'api-key' || kind === 'local-model');
   if (!first) return;
@@ -133,7 +137,7 @@ export async function configureRoutes({ answers, input, output, directory, tool 
       }
     }
     const name = await readProviderName(input, output);
-    const baseURL = await readEndpoint(input, output, 'The endpoint base it serves:');
+    const baseURL = await readEndpoint(input, output, 'The endpoint base it serves:', { localOnly });
     const backendModel = await readNonEmpty(input, output, 'The model id it serves:');
     if (!hasAdapter) {
       const envName = environmentNameFor(name);
@@ -188,7 +192,11 @@ export async function setupCommand(directory, values, { stdin, stdout }) {
         input: reader.nextLine,
         output: (text) => stdout.write(text + '\n'),
         directory,
+        localOnly: !values['allow-cloud'],
       });
+      if (values['allow-cloud']) {
+        stdout.write('Cloud own-key configs run in the terminal only (bloom chat --allow-cloud --workspace <folder>); the web workspace keeps to local models.\n');
+      }
     } finally {
       reader.close();
     }

@@ -106,7 +106,11 @@ export function writeSetupRecords(directory, { answers, definition, policy }) {
   if (!record(answers) || !record(definition) || !record(policy)) {
     throw new BloomError('SETUP_RECORD_INVALID', 'Setup cannot write its records before they are built.');
   }
-  writeJson(directory, ANSWERS_FILE, answers);
+  const existing = readAnswers(directory);
+  const savedAnswers = existing?.progress && !Object.hasOwn(answers, 'progress')
+    ? { ...answers, progress: existing.progress }
+    : answers;
+  writeJson(directory, ANSWERS_FILE, savedAnswers);
   writeJson(join(directory, AGENTS_DIR), `${definition.id}.json`, definition);
   writeJson(directory, POLICY_FILE, policy);
   return { answers: join(directory, ANSWERS_FILE) };

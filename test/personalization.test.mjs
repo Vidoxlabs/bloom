@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createHandler } from '../src/http.mjs';
+import { configureRoutes } from '../src/cli/setup.mjs';
 import { createWebWorkspace } from '../src/web.mjs';
 import { checkAgentDefinition, checkAutonomyPolicy } from '@vidoxlabs/seed';
 
@@ -311,4 +312,48 @@ test('CLI bloom setup --own-key rejects mixed mode flags cleanly', (t) => {
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Use --own-key on its own/);
+});
+
+test('own-key localOnly refuses cloud endpoints so web workspaces stay openable', async (t) => {
+  const dataDirectory = mkdtempSync(join(tmpdir(), 'bloom-own-key-local-'));
+  t.after(() => rmSync(dataDirectory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+  const loopback = ['127', '0', '0', '1'].join('.');
+  const cloudBase = 'https://' + ['bloom-own-key', 'invalid'].join('.') + '/v1';
+  const lines = ['localgw', cloudBase, `http://${loopback}/fixture-local/v1`, 'local-model'];
+  const outputs = [];
+  await configureRoutes({
+    answers: { 'model-routes': ['api-key'] },
+    input: async () => lines.shift() ?? '',
+    output: (text) => outputs.push(text),
+    directory: dataDirectory,
+    tool: { platform: 'none' },
+    localOnly: true,
+  });
+  assert.ok(outputs.some((line) => /local endpoints/i.test(line)));
+  const workspace = createWebWorkspace({ dataDirectory, workspace: dataDirectory, demo: false });
+  workspace.store.close();
+});
+
+test('writeSetupRecords preserves personalization progress on setup.answers.json', (t) => {
+  const { dataDirectory, guide } = fixture(t);
+  apply(guide, 'start');
+  apply(guide, 'answer', 'Kai');
+  apply(guide, 'pause');
+  const { script, digest } = loadSetupScript();
+  const ids = setupIds();
+  const definition = buildDefinition({
+    ...ids,
+    workflowStyle: 'simple',
+    routes: [{ kind: 'local-model', label: 'Local model' }],
+    identity: { displayName: 'Scout', character: 'Direct', job: 'Assist' },
+  });
+  const policy = buildPolicy({ ...ids, level: 2 });
+  const answers = buildAnswers({
+    script,
+    digest,
+    definition,
+    answers: { autonomy: 2, 'context-routes': ['upload'], questions: 'inline' },
+  });
+  writeSetupRecords(dataDirectory, { answers, definition, policy });
+  assert.equal(readAnswers(dataDirectory).progress?.personalization?.status, 'paused');
 });

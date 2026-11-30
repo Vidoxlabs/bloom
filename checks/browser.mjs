@@ -355,5 +355,9 @@ test('Guide personalizes an assistant in chat, picks autonomy explicitly, and ha
   }
 
   await page.locator('#session-title').filter({ hasText: 'Kai' }).waitFor({ timeout: 3000 });
+  assert.equal(await page.locator('#guide-model-panel').isVisible(), true);
+  await page.getByLabel('Message').fill('Hi Kai');
+  await page.getByRole('button', { name: 'Send', exact: true }).click({ timeout: 3000 });
+  await page.locator('.message.is-assistant header').filter({ hasText: 'Kai' }).waitFor({ timeout: 3000 });
   assert.deepEqual(errors, []);
 });

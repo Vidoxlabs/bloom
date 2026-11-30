@@ -127,7 +127,7 @@ function selectSession(session) {
   $('session-title').textContent = session.title;
   const showPath = session.adapter !== 'team' && !chat;
   $('model').parentElement.hidden = chat;
-  $('guide-model-panel').hidden = !guide || !state.starter;
+  $('guide-model-panel').hidden = !(guide || session.adapter === 'personal-assistant') || !state.starter;
   personalization.setGuide(guide);
   $('prompt').placeholder = guide ? 'Message Guide' : session.adapter === 'personal-assistant' ? `Message ${session.title}` : session.adapter === 'team' ? 'Give your team a task' : 'Tell the agent what to work on';
   $('session-path').textContent = showPath ? session.workspace : '';
@@ -172,7 +172,7 @@ function message(turnId, role, text, speaker, file, assignments, verdict, extra 
   if (!content) {
     const article = node('article', null, 'message is-' + role);
     article.dataset.role = role;
-    const author = speaker ?? (role === 'user' ? 'You' : state.adapterLabels.get(state.session.adapter) ?? 'Agent');
+    const author = speaker ?? (role === 'user' ? 'You' : state.session.adapter === 'personal-assistant' ? state.session.title : state.adapterLabels.get(state.session.adapter) ?? 'Agent');
     content = node('p');
     article.append(node('header', author), content);
     // Team-to-team messages say which team they came from or went to.
