@@ -59,7 +59,8 @@
       </section>
     </aside>
     <section class="conversation" aria-label="Group conversation">
-      <div class="conversation-head"><div class="session-heading"><h1 id="session-title">Workspace</h1><p id="session-path" class="path" hidden></p></div><span id="connection" class="connection" aria-live="polite"></span></div>
+      <div class="conversation-head"><div class="session-heading"><h1 id="session-title">Workspace</h1><p id="session-path" class="path" hidden></p></div><div class="head-controls"><button id="autonomy-chip" class="quiet" type="button" hidden></button><span id="connection" class="connection" aria-live="polite"></span></div></div>
+      <section class="stack inset" id="workspace-settings" aria-label="Workspace safety and setup" hidden></section>
       <section class="stack inset" id="guide-model-panel" aria-label="Guide model" hidden>
         <p id="guide-model-status" role="status"></p>
         <button id="guide-model-toggle" class="quiet" type="button">Connect a model</button>
@@ -68,6 +69,9 @@
           <label>Local model address<input id="guide-model-endpoint" type="url" autocomplete="off" maxlength="2048" required></label>
           <button class="primary" type="submit">Connect</button>
         </form>
+      </section>
+      <section class="stack inset" id="guide-personalization-panel" aria-label="Personalize your workspace" hidden>
+        <div id="personalization-body" class="stack"></div>
       </section>
       <div class="transcript" id="transcript" role="log" aria-label="Chat history">
         <div class="empty"><h2>What should we work on?</h2><p>Give a head agent a brief. Follow the handoffs and open the files your team produces.</p><div class="empty-actions"><button id="empty-start" class="primary">Create a team</button><button id="empty-direct" class="quiet">Create a coding session</button></div></div>

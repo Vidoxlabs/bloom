@@ -136,6 +136,7 @@ command, finishing in under a second locally.
 
 ## Slices
 
+- `CAP-22.9` (`bloom`, milestone `M3`, status `landed`): conversational Guide personalization, explicit autonomy levels, `bloom setup --own-key` handoff, and Windows CLI timeout fix (bloom#40).
 - `CAP-22.8` (`bloom`, milestone `M3`, status `landed`): chat-first startup and the advanced setup entry point (bloom#39).
 
 - `CAP-22.1` (`bloom`, milestone `M3`, status `landed`): the scripted first-run setup, the
@@ -183,6 +184,7 @@ with the product decisions of 2026-11-25.
 
 ## Evidence
 
+- `CAP-22.9`: `test/personalization.test.mjs` covers `/api/personalization` skip/pause/resume, explicit autonomy replacement of starter defaults, preserved progress across `writeSetupRecords`, and `bloom setup --own-key` local-only validation; `checks/browser.mjs` exercises pause, reload resume, level picking, and personalized assistant chat in Chromium.
 - `test/starter-web.test.mjs` covers Guide replay, detected-model calls with a stub, partial setup, and starter coding decisions. `checks/browser.mjs` exercises chat-first startup and advanced setup with Chromium.
 
 - `CAP-22.1`: `test/setup.test.mjs` exercises the three public Vivarium templates in both
@@ -233,6 +235,7 @@ with the product decisions of 2026-11-25.
 
 ## Changes
 
+- `2026-11-29`: Add conversational Guide personalization, explicit workspace safety selector, `bloom setup --own-key` CLI handoff, and Windows CLI shell timeout margin (CAP-22, bloom#40).
 - `2026-11-29`: Open Guide without setup or model credentials while keeping the eight steps under advanced setup (bloom#39).
 - `2026-11-29`: Specify the chat-first web workspace and make the eight-step web flow advanced (bloom#38).
 

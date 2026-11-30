@@ -6,6 +6,7 @@ Earlier history lives in git history and [docs/architecture.md](architecture.md)
 
 ### Added
 
+- Add in-chat Guide personalization (skip, pause, resume), explicit workspace safety levels replacing starter defaults, `bloom setup --own-key` terminal handoff, and extended Windows CLI test timeout (CAP-22, bloom#40).
 - Open a persistent Guide chat without setup, using a declared on-device model or a labelled scripted demo (CAP-22, bloom#39).
 - Specify chat-first web startup, conversational personalization and the advanced setup entry point (CAP-22, bloom#38).
 

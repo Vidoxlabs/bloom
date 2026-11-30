@@ -305,3 +305,59 @@ test('a person can brief a team, open its reviewed file and return on a phone', 
   }
   assert.deepEqual(errors,[]);
 });
+
+test('Guide personalizes an assistant in chat, picks autonomy explicitly, and hands off own-key setup', async t => {
+  const host = await startDemo(t, { demo: false });
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+
+  const postPersonalization = () => page.waitForResponse(
+    response => new URL(response.url()).pathname === '/api/personalization' && response.request().method() === 'POST',
+    { timeout: 3000 },
+  );
+
+  await page.goto(host);
+  await page.locator('#autonomy-chip').filter({ hasText: 'Starter safety · Level 2' }).waitFor({ timeout: 3000 });
+  await Promise.all([postPersonalization(), page.getByRole('button', { name: 'Skip for now', exact: true }).click({ timeout: 3000 })]);
+  await Promise.all([postPersonalization(), page.getByRole('button', { name: 'Resume personalization', exact: true }).click({ timeout: 3000 })]);
+
+  await page.locator('#guide-personalization-panel input[type="text"]').fill('Kai');
+  await Promise.all([postPersonalization(), page.locator('#guide-personalization-panel button[type="submit"]').click({ timeout: 3000 })]);
+  await Promise.all([postPersonalization(), page.getByRole('button', { name: 'Pause for later', exact: true }).click({ timeout: 3000 })]);
+  await page.getByText('Personalization is paused at your saved step.').waitFor({ timeout: 3000 });
+
+  await page.reload();
+  await Promise.all([postPersonalization(), page.getByRole('button', { name: 'Resume personalization', exact: true }).click({ timeout: 3000 })]);
+  await page.locator('#guide-personalization-panel input[type="text"]').fill('Organize project notes');
+  await Promise.all([postPersonalization(), page.locator('#guide-personalization-panel button[type="submit"]').click({ timeout: 3000 })]);
+
+  await Promise.all([postPersonalization(), page.locator('#guide-personalization-panel .personalization-choices button', { hasText: /API key/i }).click({ timeout: 3000 })]);
+  await page.locator('#guide-personalization-panel code', { hasText: 'bloom setup --own-key' }).waitFor({ timeout: 3000 });
+  assert.equal(await page.locator('input[type="password"]').count(), 0);
+  await Promise.all([postPersonalization(), page.locator('#guide-personalization-panel .personalization-choices button').first().click({ timeout: 3000 })]);
+
+  await page.locator('#autonomy-chip').click({ timeout: 3000 });
+  await page.locator('#workspace-settings button').first().waitFor({ timeout: 3000 });
+  assert.equal(await page.locator('#workspace-settings button[aria-pressed="true"]').count(), 0);
+  await Promise.all([postPersonalization(), page.locator('#workspace-settings button', { hasText: /^3\. Check in/ }).click({ timeout: 3000 })]);
+  await page.locator('#autonomy-chip').filter({ hasText: 'Check in · Level 3' }).waitFor({ timeout: 3000 });
+
+  for (let step = 0; step < 8; step++) {
+    const finish = page.locator('#guide-personalization-panel .personalization-choices button', { hasText: 'Finish with a simple view' });
+    if (await finish.count()) {
+      await Promise.all([postPersonalization(), finish.click({ timeout: 3000 })]);
+      break;
+    }
+    await Promise.all([postPersonalization(), page.getByRole('button', { name: 'Skip this question', exact: true }).click({ timeout: 3000 })]);
+  }
+
+  await page.locator('#session-title').filter({ hasText: 'Kai' }).waitFor({ timeout: 3000 });
+  assert.equal(await page.locator('#guide-model-panel').isVisible(), true);
+  await page.getByLabel('Message').fill('Hi Kai');
+  await page.getByRole('button', { name: 'Send', exact: true }).click({ timeout: 3000 });
+  await page.locator('.message.is-assistant header').filter({ hasText: 'Kai' }).waitFor({ timeout: 3000 });
+  assert.deepEqual(errors, []);
+});

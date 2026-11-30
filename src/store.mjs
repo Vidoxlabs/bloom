@@ -75,14 +75,21 @@ export class Store {
     this.db.prepare("INSERT OR REPLACE INTO workspace_preferences VALUES ('guide-model', ?)").run(JSON.stringify(value));
   }
 
-  ensureGuideSession(workspace) {
+  ensureChatSession(adapter, title) {
     return this.transaction(() => {
-      const existing = this.db.prepare("SELECT id FROM sessions WHERE adapter = 'guide' ORDER BY updated_at LIMIT 1").get();
-      if (existing) return existing.id;
-      const { id } = this.createSession({ workspace, adapter: 'guide', model: null });
-      this.db.prepare("UPDATE sessions SET title = 'Guide' WHERE id = ?").run(id);
+      const existing = this.db.prepare('SELECT id, title FROM sessions WHERE adapter = ? ORDER BY updated_at LIMIT 1').get(adapter);
+      if (existing) {
+        if (title && existing.title !== title) this.db.prepare('UPDATE sessions SET title = ? WHERE id = ?').run(title, existing.id);
+        return existing.id;
+      }
+      const { id } = this.createSession({ workspace: '', adapter, model: null });
+      this.db.prepare('UPDATE sessions SET title = ? WHERE id = ?').run(title, id);
       return id;
     });
+  }
+
+  ensureGuideSession(_workspace) {
+    return this.ensureChatSession('guide', 'Guide');
   }
 
   guideHistory(sessionId) {

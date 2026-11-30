@@ -24,7 +24,7 @@ const flag = { type: 'boolean' };
 const common = { help: { ...flag, short: 'h' }, version: { ...flag, short: 'v' }, 'data-dir': string };
 const sharedRun = { model: string, workspace: string, demo: flag, 'allow-cloud': flag };
 const commands = {
-  setup: { answers: string, template: string, status: flag, json: flag },
+  setup: { answers: string, template: string, 'own-key': flag, 'allow-cloud': flag, status: flag, json: flag },
   chat: { ...sharedRun, team: string },
   run: { ...sharedRun, headless: flag, json: flag, 'max-calls': string, 'token-limit': string, 'approve-policy': string, 'output-last-message': string },
   doctor: { json: flag, probe: flag, 'allow-cloud': flag },
@@ -34,7 +34,7 @@ const commands = {
   memory: { team: string, text: string, confirm: flag },
 };
 const help = {
-  setup: 'bloom setup [--answers FILE] [--template FILE]  |  bloom setup --status [--json]  (advanced setup; the web workspace opens without it)',
+  setup: 'bloom setup [--answers FILE] [--template FILE] [--own-key [--allow-cloud]]  |  bloom setup --status [--json]  (advanced setup; the web workspace opens without it)',
   chat: 'bloom chat [--team NAME] [--model ALIAS] [--workspace PATH] [--demo] [--allow-cloud]  (--workspace without --team runs the coding loop)',
   run: 'bloom run --headless (PROMPT | -) [--json] [--max-calls N] [--token-limit N] [--approve-policy deny|allow-read] [--output-last-message FILE] [--model ALIAS] [--workspace PATH] [--demo] [--allow-cloud]',
   doctor: 'bloom doctor [--json] [--probe] [--allow-cloud]  (--probe asks the configured provider what it supports and saves its profile)',
