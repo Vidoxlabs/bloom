@@ -37,13 +37,23 @@ export async function signIn({ host, link }) {
   const res = await fetch(host + '/api/launch', { method:'POST', headers:{'content-type':'application/json', origin:host}, body:JSON.stringify({ code: new URL(link).hash.slice('#launch='.length) }) });
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('set-cookie'), null);
-  return { 'x-bloom-owner': (await res.json()).credential };
+  const credential = (await res.json()).credential;
+  assert.equal(typeof credential, 'string', 'the launch exchange returns an owner credential');
+  assert.ok(credential.length > 0, 'the owner credential is not empty');
+  return { 'x-bloom-owner': credential };
 }
 
 test('a downloadable checkout serves a complete team run and Markdown over HTTP', async t => {
   const demo = await startDemo(t);
-  const { host } = demo;
+  const { host, link } = demo;
+  assert.equal((await fetch(host + '/api/teams')).status, 401, 'the API rejects an anonymous request');
   const owner = await signIn(demo);
+  const replay = await fetch(host + '/api/launch', {
+    method:'POST', headers:{'content-type':'application/json', origin:host},
+    body:JSON.stringify({ code: new URL(link).hash.slice('#launch='.length) })
+  });
+  assert.equal(replay.status, 403, 'the launch link is usable only once');
+  assert.equal((await fetch(host + '/api/teams')).status, 401, 'signing in does not authorize anonymous requests');
   const post = async (path, body) => {
     const res = await fetch(host + path, { method:'POST', headers:{'content-type':'application/json', ...owner},body:JSON.stringify(body) });
     assert.ok(res.ok, String(res.status)); return res.json();
