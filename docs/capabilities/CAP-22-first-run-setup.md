@@ -184,6 +184,7 @@ with the product decisions of 2026-11-25.
 
 ## Evidence
 
+- `CAP-22.9`: `test/personalization.test.mjs` covers `/api/personalization` skip/pause/resume, explicit autonomy replacement of starter defaults, preserved progress across `writeSetupRecords`, and `bloom setup --own-key` local-only validation; `checks/browser.mjs` exercises pause, reload resume, level picking, and personalized assistant chat in Chromium.
 - `test/starter-web.test.mjs` covers Guide replay, detected-model calls with a stub, partial setup, and starter coding decisions. `checks/browser.mjs` exercises chat-first startup and advanced setup with Chromium.
 
 - `CAP-22.1`: `test/setup.test.mjs` exercises the three public Vivarium templates in both
