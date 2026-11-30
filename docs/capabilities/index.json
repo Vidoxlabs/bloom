@@ -637,6 +637,12 @@
           "title": "Open a persistent Guide chat before setup with an on-device model or labelled demo",
           "milestone": "M3",
           "status": "landed"
+        },
+        {
+          "id": "CAP-22.9",
+          "title": "Personalize an assistant conversationally in Guide chat with explicit autonomy selection and CLI own-key handoff",
+          "milestone": "M3",
+          "status": "landed"
         }
       ],
       "toolIds": [],

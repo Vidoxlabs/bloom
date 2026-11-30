@@ -1,6 +1,7 @@
 import { modelRow, outputViewer, toolRow, usageBudget } from './coding-view.js';
 import { teamView } from './team.js';
 import { firstRunView } from './first-run.js';
+import { personalizationView } from './personalization.js';
 const $ = id => document.getElementById(id);
 const drafts = new Map();
 const pendingSends = new Map();
@@ -116,16 +117,19 @@ function selectSession(session) {
   clearActivity();
   $('transcript').replaceChildren();
   const guide = session.adapter === 'guide';
+  const chat = guide || session.adapter === 'personal-assistant';
   const waiting = node('p', guide ? 'Welcome. I’m Guide. Tell me what you want to do, or ask for help setting up your own assistants.'
-    : session.adapter === 'team' ? 'Give the head agent a task. Check the shared desktop when the team needs evidence.'
-      : 'Start a turn in this workspace.', 'empty');
+    : session.adapter === 'personal-assistant' ? `Welcome. I’m ${session.title}. Tell me what you’d like to work on.`
+      : session.adapter === 'team' ? 'Give the head agent a task. Check the shared desktop when the team needs evidence.'
+        : 'Start a turn in this workspace.', 'empty');
   waiting.id = 'conversation-placeholder';
   $('transcript').append(waiting);
   $('session-title').textContent = session.title;
-  const showPath = session.adapter !== 'team' && !guide;
-  $('model').parentElement.hidden = guide;
+  const showPath = session.adapter !== 'team' && !chat;
+  $('model').parentElement.hidden = chat;
   $('guide-model-panel').hidden = !guide || !state.starter;
-  $('prompt').placeholder = guide ? 'Message Guide' : session.adapter === 'team' ? 'Give your team a task' : 'Tell the agent what to work on';
+  personalization.setGuide(guide);
+  $('prompt').placeholder = guide ? 'Message Guide' : session.adapter === 'personal-assistant' ? `Message ${session.title}` : session.adapter === 'team' ? 'Give your team a task' : 'Tell the agent what to work on';
   $('session-path').textContent = showPath ? session.workspace : '';
   $('session-path').title = showPath ? session.workspace : '';
   $('session-path').hidden = !showPath;
@@ -459,6 +463,21 @@ function clearStarter() {
 
 let advanced;
 
+const personalization = personalizationView({
+  $,
+  node,
+  request,
+  error,
+  async onAssistant(id) {
+    await refreshSessions();
+    const assistant = state.sessions.find(session => session.id === id);
+    if (assistant) selectSession(assistant);
+  },
+  onPolicy(policy) {
+    if (state.starter && policy) state.starter.policy = policy;
+  },
+});
+
 async function applyWorkspaceInfo() {
   const info = await request('/api/info');
   const guide = info.starter;
@@ -468,6 +487,7 @@ async function applyWorkspaceInfo() {
   $('workspace').value = info.defaultWorkspace ?? '';
   if (guide) showStarter(guide);
   else clearStarter();
+  if (info.personalization) await personalization.refresh();
   if (info.advancedSetup && guide) {
     advanced ??= firstRunView({ $, node, request });
     const button = $('advanced-setup');

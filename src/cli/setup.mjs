@@ -177,6 +177,23 @@ export async function configureRoutes({ answers, input, output, directory, tool 
  */
 export async function setupCommand(directory, values, { stdin, stdout }) {
   const { script, digest, stepsById } = loadSetupScript();
+  if (values['own-key']) {
+    if (values.status || values.answers || values.template) {
+      throw new BloomError('SETUP_INPUT_INVALID', 'Use --own-key on its own to store a model key.');
+    }
+    const reader = await attachReader(stdin, stdout);
+    try {
+      await configureRoutes({
+        answers: { 'model-routes': ['api-key'] },
+        input: reader.nextLine,
+        output: (text) => stdout.write(text + '\n'),
+        directory,
+      });
+    } finally {
+      reader.close();
+    }
+    return 0;
+  }
   if (values.status) {
     const state = setupReadiness({ dataDirectory: directory });
     if (values.json) stdout.write(JSON.stringify(state, null, 2) + '\n');

@@ -43,7 +43,7 @@ try {
   console.error(error instanceof BloomError ? error.message : 'Bloom could not use the configured model provider.');
   process.exit(error instanceof BloomError && error.status === 400 ? 2 : 1);
 }
-const { store, harness, starter } = web;
+const { store, harness, starter, personalization, syncAssistant } = web;
 let advanced;
 function setup(request, response) {
   if (!advanced) {
@@ -52,7 +52,7 @@ function setup(request, response) {
   }
   return advanced(request, response);
 }
-const server = createServer(createHandler(harness, { setup, starter }));
+const server = createServer(createHandler(harness, { setup, starter, personalization, syncAssistant }));
 server.on('error', error => {
   console.error('Bloom could not open its local listener (' + (error.code ?? 'unknown') + ').');
   store?.close();

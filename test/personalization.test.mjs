@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { createHandler } from '../src/http.mjs';
+import { createWebWorkspace } from '../src/web.mjs';
 import { checkAgentDefinition, checkAutonomyPolicy } from '@vidoxlabs/seed';
 
 import { createPersonalization } from '../src/setup/personalization.mjs';
@@ -16,7 +21,7 @@ import {
 
 function fixture(t) {
   const dataDirectory = mkdtempSync(join(tmpdir(), 'bloom-personalization-'));
-  t.after(() => rmSync(dataDirectory, { recursive: true, force: true }));
+  t.after(() => rmSync(dataDirectory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
   const open = () => createPersonalization({ dataDirectory });
   return { dataDirectory, open, guide: open() };
 }
@@ -220,4 +225,90 @@ test('private or malformed field values fail without being echoed or advancing t
   const folder = guide.view();
   assert.throws(() => apply(guide, 'answer', 'relative-folder'), { code: 'PERSONALIZATION_INPUT_INVALID' });
   assert.deepEqual(guide.view(), folder);
+});
+
+test('HTTP /api/personalization skips, pauses, resumes, sets explicit level, and unlocks assistant chat', async (t) => {
+  const dataDirectory = mkdtempSync(join(tmpdir(), 'bloom-personalization-http-'));
+  const workspace = createWebWorkspace({ dataDirectory, workspace: dataDirectory, demo: false });
+  const handler = createHandler(workspace.harness, {
+    starter: workspace.starter,
+    personalization: workspace.personalization,
+    syncAssistant: workspace.syncAssistant,
+  });
+  const loopback = ['127', '0', '0', '1'].join('.');
+  const server = createServer((req, res) => handler(req, res));
+  await new Promise((resolve) => server.listen(0, loopback, resolve));
+  const { port } = server.address();
+  const baseUrl = `http://${loopback}:${port}`;
+  t.after(async () => {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+    await workspace.harness.close();
+    workspace.store.close();
+    rmSync(dataDirectory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  });
+
+  async function api(path, body) {
+    const response = await fetch(`${baseUrl}${path}`, body === undefined ? undefined : {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { status: response.status, data: await response.json() };
+  }
+
+  const info = await api('/api/info');
+  assert.equal(info.status, 200);
+  assert.equal(info.data.personalization, true);
+  assert.equal(info.data.starter.policy.origin, 'starter');
+
+  let state = (await api('/api/personalization')).data;
+  assert.equal(state.status, 'idle');
+  assert.equal(state.autonomyLevel, null);
+
+  state = (await api('/api/personalization', { action: 'skip-all', revision: state.revision })).data;
+  assert.equal(state.status, 'deferred');
+  state = (await api('/api/personalization', { action: 'resume', revision: state.revision })).data;
+  assert.equal(state.step, 'name');
+
+  state = (await api('/api/personalization', { action: 'answer', revision: state.revision, step: state.step, value: 'Aria' })).data;
+  assert.equal(state.step, 'role');
+  state = (await api('/api/personalization', { action: 'pause', revision: state.revision })).data;
+  assert.equal(state.status, 'paused');
+
+  state = (await api('/api/personalization', { action: 'resume', revision: state.revision })).data;
+  assert.equal(state.step, 'role');
+  state = (await api('/api/personalization', { action: 'level', revision: state.revision, value: 3 })).data;
+  assert.equal(state.autonomyLevel, 3);
+  assert.equal(readPolicy(dataDirectory).level, 3);
+  assert.equal(Object.hasOwn(readPolicy(dataDirectory), 'origin'), false);
+
+  while (state.step && state.step !== 'finish') {
+    state = (await api('/api/personalization', { action: 'skip', revision: state.revision, step: state.step })).data;
+  }
+  state = (await api('/api/personalization', { action: 'answer', revision: state.revision, step: 'finish', value: 'simple' })).data;
+  assert.equal(state.status, 'complete');
+  assert.ok(state.assistantSessionId);
+
+  const turn = await api(`/api/sessions/${state.assistantSessionId}/turns`, { text: 'Hello Aria' });
+  assert.equal(turn.status < 300, true);
+  let events = [];
+  for (let i = 0; i < 40; i++) {
+    events = workspace.store.eventsAfter(state.assistantSessionId, 0);
+    if (events.some((event) => event.type === 'assistant.delta' && event.data?.text?.includes('Aria'))) break;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.ok(events.some((event) => event.type === 'assistant.delta' && event.data?.text?.includes('Aria')));
+});
+
+test('CLI bloom setup --own-key rejects mixed mode flags cleanly', (t) => {
+  const dataDirectory = mkdtempSync(join(tmpdir(), 'bloom-cli-own-key-'));
+  t.after(() => rmSync(dataDirectory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+  const bin = fileURLToPath(new URL('../bin/bloom.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [bin, 'setup', '--own-key', '--status', '--data-dir', dataDirectory], {
+    encoding: 'utf8',
+    timeout: 15000,
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Use --own-key on its own/);
 });

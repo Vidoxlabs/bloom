@@ -136,6 +136,7 @@ command, finishing in under a second locally.
 
 ## Slices
 
+- `CAP-22.9` (`bloom`, milestone `M3`, status `landed`): conversational Guide personalization, explicit autonomy levels, `bloom setup --own-key` handoff, and Windows CLI timeout fix (bloom#40).
 - `CAP-22.8` (`bloom`, milestone `M3`, status `landed`): chat-first startup and the advanced setup entry point (bloom#39).
 
 - `CAP-22.1` (`bloom`, milestone `M3`, status `landed`): the scripted first-run setup, the
@@ -233,6 +234,7 @@ with the product decisions of 2026-11-25.
 
 ## Changes
 
+- `2026-11-29`: Add conversational Guide personalization, explicit workspace safety selector, `bloom setup --own-key` CLI handoff, and Windows CLI shell timeout margin (CAP-22, bloom#40).
 - `2026-11-29`: Open Guide without setup or model credentials while keeping the eight steps under advanced setup (bloom#39).
 - `2026-11-29`: Specify the chat-first web workspace and make the eight-step web flow advanced (bloom#38).
 

@@ -7,6 +7,7 @@ const assets = new Map([
   ['/tokens.css', ['tokens.css', 'text/css; charset=utf-8']],
   ...['geist-400','geist-600','geist-mono-400'].map(name => ['/fonts/' + name + '.woff2', ['fonts/' + name + '.woff2', 'font/woff2']]),
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/personalization.js', ['personalization.js', 'text/javascript; charset=utf-8']],
   ['/first-run.js', ['first-run.js', 'text/javascript; charset=utf-8']],
   ['/coding-view.js', ['coding-view.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
@@ -108,7 +109,7 @@ function stream(request, response, url, harness, sessionId) {
   pump();
 }
 
-export function createHandler(harness, { setup, starter } = {}) {
+export function createHandler(harness, { setup, starter, personalization, syncAssistant } = {}) {
   return async (request, response) => {
     response.setHeader('cache-control', 'no-store');
     response.setHeader('x-content-type-options', 'nosniff');
@@ -128,9 +129,23 @@ export function createHandler(harness, { setup, starter } = {}) {
       }
       if (method === 'GET' && pathname === '/api/info') {
         starter?.activateConfigured();
-        return json(response, 200, { ...harness.info(), ...(setup ? { advancedSetup: true } : {}), starter: starter?.snapshot() });
+        return json(response, 200, {
+          ...harness.info(),
+          ...(setup ? { advancedSetup: true } : {}),
+          starter: starter?.snapshot(),
+          ...(personalization ? { personalization: true } : {}),
+        });
       }
       if (setup && (pathname === '/api/setup' || pathname.startsWith('/api/setup/'))) return setup(request, response);
+      if (personalization && pathname === '/api/personalization') {
+        if (method === 'GET') return json(response, 200, personalization.view());
+        if (method === 'POST') {
+          const view = personalization.apply(await readBody(request));
+          const assistantSessionId = view.status === 'complete' ? syncAssistant?.() : null;
+          const policy = starter?.snapshot()?.policy ?? (view.autonomyLevel ? { origin: 'owner', level: view.autonomyLevel } : null);
+          return json(response, 200, { ...view, assistantSessionId, policy });
+        }
+      }
       if (starter?.snapshot() && method === 'POST' && pathname === '/api/starter/model') {
         return json(response, 200, await starter.connect(await readBody(request)));
       }
@@ -201,7 +216,7 @@ export function createHandler(harness, { setup, starter } = {}) {
           if (action === 'turns') {
             if (starter?.snapshot()) {
               const session = harness.store.getSession(sessionId);
-              if (session.adapter !== 'guide' && session.adapter !== 'starter-coding') {
+              if (!['guide', 'starter-coding', 'personal-assistant'].includes(session.adapter)) {
                 throw new BloomError('SETUP_INCOMPLETE', 'Finish setup before running turns outside Guide.', 409);
               }
             }

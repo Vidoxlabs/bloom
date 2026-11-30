@@ -30,6 +30,8 @@ const endStates = new Map([
   ['rate_limited', 'rate-limited'],
 ]);
 
+const chatAdapters = new Set(['guide', 'personal-assistant']);
+
 export class Harness {
   constructor({ store, adapters, dataDirectory, defaultWorkspace = '', teamProvider = demoProvider, newId = randomUUID }) {
     this.store = store;
@@ -46,18 +48,18 @@ export class Harness {
 
   info() {
     return {
-      adapters: [...this.adapters.values()].filter(adapter => adapter.id !== 'guide').map(({ id, label }) => ({ id, label })),
+      adapters: [...this.adapters.values()].filter(adapter => !chatAdapters.has(adapter.id)).map(({ id, label }) => ({ id, label })),
       defaultWorkspace: this.defaultWorkspace,
       teamProvider: { label: this.teams.provider.label, model: this.teams.provider.defaultModel ?? '' },
     };
   }
 
   createSession({ workspace = this.defaultWorkspace, adapter, model }) {
-    adapter ??= ['coding', 'starter-coding', ...this.adapters.keys()].find(id => id !== 'guide' && this.adapters.has(id));
+    adapter ??= ['coding', 'starter-coding', ...this.adapters.keys()].find(id => !chatAdapters.has(id) && this.adapters.has(id));
     if (adapter === 'starter-coding' && !workspace) {
       throw new BloomError('STARTER_FOLDER_REQUIRED', 'Choose a folder for this starter coding session.', 400);
     }
-    if (adapter === 'guide' || !this.adapters.has(adapter)) throw new BloomError('ADAPTER_UNKNOWN', 'Choose an available agent runtime.', 400);
+    if (chatAdapters.has(adapter) || !this.adapters.has(adapter)) throw new BloomError('ADAPTER_UNKNOWN', 'Choose an available agent runtime.', 400);
     if (typeof workspace !== 'string' || (workspace && !isAbsolute(workspace))) {
       throw new BloomError('WORKSPACE_INVALID', 'Enter an absolute workspace path or leave it blank for Scratch.', 400);
     }
@@ -103,7 +105,7 @@ export class Harness {
       if (replay) return { turnId: replay };
     }
     const session = this.store.getSession(sessionId);
-    if (session.adapter !== 'guide' && workspacePath(session.workspace) !== session.workspace) {
+    if (!chatAdapters.has(session.adapter) && workspacePath(session.workspace) !== session.workspace) {
       throw new BloomError('WORKSPACE_CHANGED', 'The session workspace changed. Create a session for its new location.', 409);
     }
     const adapter = this.adapters.get(session.adapter);

@@ -14,12 +14,12 @@ const { version } = JSON.parse(readFileSync(new URL('../package.json', import.me
 const bin = fileURLToPath(new URL('../bin/bloom.mjs', import.meta.url));
 function fixture(t) {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-cli-')));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  t.after(() => rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
   return directory;
 }
 function command(directory, args, extra = {}) {
   return spawnSync(process.execPath, ['--import', extra.preload ?? noFetch, bin, ...args, '--data-dir', directory],
-    { encoding: 'utf8', timeout: 5000, input: extra.input });
+    { encoding: 'utf8', timeout: 15000, input: extra.input });
 }
 const parse = stdout => stdout.trim().split('\n').map(line => JSON.parse(line));
 const result = stdout => parse(stdout).at(-1);

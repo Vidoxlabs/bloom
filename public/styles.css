@@ -34,7 +34,10 @@ a { color: inherit; }
 .primary, .file-button { border-color: var(--vi-colors-surface-accent-violet-base); }
 .quiet:hover, .primary:hover, .file-button:hover, .session-button:hover { background: var(--vi-colors-surface-background-tertiary-base); }
 .text-button { border: 0; background: none; color: var(--vi-colors-text-content-secondary-base); text-decoration: underline; padding: var(--vi-space-gap-dense-default); }
-.masthead, .section-head, .conversation-head, .composer-controls, .form-actions, .recipient-row { display: flex; align-items: center; justify-content: space-between; gap: var(--vi-space-gap-compact-default); }
+.masthead, .section-head, .conversation-head, .head-controls, .composer-controls, .form-actions, .recipient-row, .personalization-choices { display: flex; align-items: center; justify-content: space-between; gap: var(--vi-space-gap-compact-default); }
+.personalization-choices { justify-content: flex-start; flex-wrap: wrap; }
+.personalization-question { font-weight: var(--vi-typography-typography-weight-semibold-base); }
+.setup-command { display: block; padding: var(--vi-space-gap-compact-default); border: 1px solid var(--vi-colors-border-separator-primary-base); border-radius: var(--vi-spacing-layout-radius-control-base); background: var(--vi-colors-surface-background-primary-base); font-family: var(--vi-typography-typography-family-mono-base); font-size: var(--vi-typography-typography-size-xs-base); overflow-wrap: anywhere; }
 .masthead { height: var(--vi-space-rhythm-16-base); border-bottom: 1px solid var(--vi-colors-border-separator-primary-base); padding-inline: var(--vi-space-rhythm-page-gutter-base); }
 .brand { text-decoration: none; font-size: var(--vi-typography-typography-size-2xl-base); font-weight: var(--vi-typography-typography-weight-semibold-base); letter-spacing: var(--vi-typography-typography-tracking-tight-base); }
 .runtime, .hint, .activity-empty, .connection, .turn-state, .path, .stack label { color: var(--vi-colors-text-content-secondary-base); font-size: var(--vi-typography-typography-size-sm-base); }

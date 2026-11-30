@@ -1,3 +1,4 @@
+import { checkAgentDefinition, checkAutonomyPolicy } from '@vidoxlabs/seed';
 import { resolve } from 'node:path';
 import { readTerminalProvider, terminalSelection } from './cli/config.mjs';
 import { createCodingRuntime } from './coding-loop.mjs';
@@ -7,10 +8,12 @@ import { Harness } from './harness.mjs';
 import { profileKey, readProfile } from './profile-store.mjs';
 import { Store } from './store.mjs';
 import { adoptProvider } from './provider.mjs';
+import { AUTO_LEVEL } from './setup/action-class.mjs';
 import { checkedDeviceModel, detectDeviceModel } from './setup/discover-model.mjs';
-import { createGuideAdapter, guideProvider, starterPolicy } from './setup/guide.mjs';
+import { createGuideAdapter, guideProvider, guideTemplate, starterPolicy } from './setup/guide.mjs';
+import { createPersonalization } from './setup/personalization.mjs';
 import { setupReadiness } from './setup/readiness.mjs';
-import { readAnswers } from './setup/store.mjs';
+import { allowClass, readAnswers, readDefinition, readPolicy } from './setup/store.mjs';
 
 export function createWebWorkspace({ dataDirectory, workspace, demo = false, teamModel, env = process.env, fetcher, detectedModel } = {}) {
   const defaultWorkspace = workspace ? resolve(workspace) : '';
@@ -31,7 +34,12 @@ export function createWebWorkspace({ dataDirectory, workspace, demo = false, tea
   const existingGuide = store.listSessions().find(session => session.adapter === 'guide');
   let local = detectedModel ? checkedDeviceModel(detectedModel) : null;
   let starter;
+  const personalization = demo ? undefined : createPersonalization({ dataDirectory, store });
   const configuredProvider = () => (ready && harness.teams.provider?.defaultModel ? harness.teams.provider : null);
+  function activePolicy() {
+    const saved = readPolicy(dataDirectory);
+    return saved && checkAutonomyPolicy(saved).ok ? saved : starterPolicy;
+  }
   function setLocal(found) {
     local = found;
     if (!local) {
@@ -39,7 +47,15 @@ export function createWebWorkspace({ dataDirectory, workspace, demo = false, tea
       return;
     }
     const coding = createCodingRuntime({
-      provider: guideProvider(local, fetcher), policy: starterPolicy, workspaceOpened: true, label: 'Starter coding',
+      provider: guideProvider(local, fetcher),
+      policy: activePolicy,
+      workspaceOpened: true,
+      label: 'Starter coding',
+      onAllowClass: (actionClass) => {
+        if (activePolicy().origin === 'starter') return null;
+        const level = AUTO_LEVEL[actionClass];
+        return level ? allowClass({ directory: dataDirectory, actionClass, level }) : null;
+      },
     });
     harness.adapters.set('starter-coding', {
       ...coding, id: 'starter-coding',
@@ -47,16 +63,20 @@ export function createWebWorkspace({ dataDirectory, workspace, demo = false, tea
     });
   }
   if (!demo && (!ready || existingGuide)) {
-    const sessionId = store.ensureGuideSession('');
+    const sessionId = store.ensureChatSession('guide', guideTemplate.displayName);
     const guide = createGuideAdapter({ model: () => local, history: id => store.guideHistory(id), fetcher, configuredProvider });
     providers.adapters.push(guide);
     if (!ready) {
-      const snapshot = () => ready ? undefined : ({
-        sessionId,
-        mode: local ? 'local' : 'demo',
-        resume: Boolean(readAnswers(dataDirectory)),
-        policy: { origin: starterPolicy.origin, level: starterPolicy.level },
-      });
+      const snapshot = () => {
+        if (ready) return undefined;
+        const policy = activePolicy();
+        return {
+          sessionId,
+          mode: local ? 'local' : 'demo',
+          resume: Boolean(readAnswers(dataDirectory)),
+          policy: { origin: policy.origin ?? 'owner', level: policy.level },
+        };
+      };
       starter = {
         snapshot,
         async discover() {
@@ -94,5 +114,25 @@ export function createWebWorkspace({ dataDirectory, workspace, demo = false, tea
   }
   const harness = new Harness({ store, dataDirectory, ...providers, defaultWorkspace });
   if (starter && local) setLocal(local);
-  return { store, harness, starter };
+  function syncAssistant() {
+    const definition = readDefinition(dataDirectory);
+    if (!definition || !checkAgentDefinition(definition).ok) return null;
+    const preferences = readAnswers(dataDirectory);
+    const wantsOnDevice = !definition.modelRoutes.length || definition.modelRoutes.some(route => route.kind === 'local-model');
+    const id = 'personal-assistant';
+    const adapter = createGuideAdapter({
+      id,
+      model: () => (wantsOnDevice ? local : null),
+      history: sessionId => store.guideHistory(sessionId),
+      fetcher,
+      identity: () => readDefinition(dataDirectory) ?? definition,
+      configuredProvider,
+    });
+    if (preferences?.progress?.personalization?.status !== 'complete' &&
+        !store.listSessions().some(session => session.adapter === id)) return null;
+    harness.adapters.set(id, adapter);
+    return store.ensureChatSession(id, definition.displayName);
+  }
+  if (personalization) syncAssistant();
+  return { store, harness, starter, personalization, syncAssistant };
 }
