@@ -26,6 +26,7 @@ Earlier history lives in git history and [docs/architecture.md](architecture.md)
 
 ### Fixed
 
+- Check anonymous denial and one-time launch-link use in the owner-authenticated network smoke (CAP-04, bloom#42).
 - Require a per-launch owner credential on every web API route, so a local process without it can no longer list sessions, read the event stream or answer an approval; the launch link signs one tab in once, and the credential travels only in a request header, never a cookie (CAP-04, bloom#21).
 - A tab that already shows Bloom reconnects when it opens a new launch link, without a reload, and a late refusal of an earlier request no longer signs it out again (CAP-04, bloom#21).
 - Check Windows metadata paths against the resolved `.git` directory and use Git to configure the command gate test repository (CAP-04, bloom#5).
