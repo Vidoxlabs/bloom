@@ -310,7 +310,6 @@ test('a person can brief a team, open its reviewed file and return on a phone', 
   assert.deepEqual(errors,[]);
 });
 
-<<<<<<< HEAD
 test('Guide personalizes an assistant in chat, picks autonomy explicitly, and hands off own-key setup', async t => {
   const host = await startDemo(t, { demo: false });
   const browser = await chromium.launch();
