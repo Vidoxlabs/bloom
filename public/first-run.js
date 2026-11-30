@@ -60,11 +60,13 @@ export function firstRunView({ $, node, request }) {
   async function submit(line) {
     if (inFlight) return;
     inFlight = true;
+    const token = watchToken;
     error('');
     setChoicesDisabled(true);
     answerInput.value = '';
     try {
       const result = await request('/api/setup/answer', { line });
+      if (token !== watchToken || screen.hidden) return;
       render(result.lines ?? []);
       if (result.done) {
         answerForm.hidden = true;
@@ -74,16 +76,17 @@ export function firstRunView({ $, node, request }) {
         }
         routes = result.routes ?? [];
         if (routes.length) showRouteForm();
-        else await finish();
+        else await finish(undefined, token);
         return;
       }
       setChoicesDisabled(false);
       answerInput.focus();
     } catch (failure) {
+      if (token !== watchToken || screen.hidden) return;
       error(failure.message);
       setChoicesDisabled(false);
     } finally {
-      inFlight = false;
+      if (token === watchToken) inFlight = false;
     }
   }
 
@@ -99,6 +102,7 @@ export function firstRunView({ $, node, request }) {
 
   async function applyRoute(event) {
     event.preventDefault();
+    const token = watchToken;
     error('');
     const kind = routes[0].kind;
     const fields = {
@@ -108,14 +112,16 @@ export function firstRunView({ $, node, request }) {
     if (kind === 'api-key') fields.name = $('first-run-name').value;
     try {
       const written = await request('/api/setup/route', { kind, fields });
+      if (token !== watchToken || screen.hidden) return;
       routeForm.hidden = true;
-      await resumeRoute(written);
+      await resumeRoute(written, undefined, token);
     } catch (failure) {
-      error(failure.message);
+      if (token === watchToken && !screen.hidden) error(failure.message);
     }
   }
 
-  async function resumeRoute(written, readiness) {
+  async function resumeRoute(written, readiness, token = watchToken) {
+    if (token !== watchToken || screen.hidden) return;
     if (written.written === 'store') {
       paragraph('The key never enters this page. Run this one command in a terminal and type the key at the prompt it opens:', 'setup-prompt');
       steps.append(node('code', written.command, 'setup-command'));
@@ -126,7 +132,7 @@ export function firstRunView({ $, node, request }) {
     if (written.written === 'environment') {
       paragraph(`This machine has no credential store adapter, so the key comes from an environment variable: set ${written.envName} in your environment before a session.`, 'setup-hint');
     }
-    await finish(readiness);
+    await finish(readiness, token);
   }
 
   async function watchReady() {
@@ -146,14 +152,16 @@ export function firstRunView({ $, node, request }) {
         watching = false;
         finished.replaceChildren();
         marker.remove();
-        await finish(state);
+        await finish(state, token);
         return;
       }
     }
   }
 
-  async function finish(state) {
+  async function finish(state, token = watchToken) {
+    if (token !== watchToken || screen.hidden) return;
     state ??= await request('/api/setup/readiness', undefined, 'GET');
+    if (token !== watchToken || screen.hidden) return;
     if (state.complete) {
       finished.hidden = false;
       const back = node('button', 'Return to the workspace', 'primary');
@@ -180,11 +188,14 @@ export function firstRunView({ $, node, request }) {
     close() {
       watchToken += 1;
       watching = false;
+      inFlight = false;
       screen.hidden = true;
     },
     async open() {
       watchToken += 1;
+      const token = watchToken;
       watching = false;
+      inFlight = false;
       screen.hidden = false;
       steps.replaceChildren();
       finished.replaceChildren();
@@ -198,18 +209,20 @@ export function firstRunView({ $, node, request }) {
       try {
         page = await request('/api/setup', undefined, 'GET');
       } catch (failure) {
+        if (token !== watchToken || screen.hidden) return;
         answerForm.hidden = true;
         error(failure.message);
         return;
       }
+      if (token !== watchToken || screen.hidden) return;
       render(page.lines ?? []);
       answerForm.hidden = !page.waiting;
       if (page.finished) {
         routes = page.routes ?? [];
-        if (page.readiness?.complete) await finish(page.readiness);
-        else if (page.appliedRoute) await resumeRoute(page.appliedRoute, page.readiness);
+        if (page.readiness?.complete) await finish(page.readiness, token);
+        else if (page.appliedRoute) await resumeRoute(page.appliedRoute, page.readiness, token);
         else if (routes.length) showRouteForm();
-        else await finish(page.readiness);
+        else await finish(page.readiness, token);
       } else if (page.waiting) {
         setChoicesDisabled(false);
         answerInput.focus();
