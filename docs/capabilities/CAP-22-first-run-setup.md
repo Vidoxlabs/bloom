@@ -58,11 +58,9 @@ records seed owns: the answers, the agent definition, and the autonomy policy.
 - A local-model route takes its endpoint through a setup prompt into the private config
   file; the first route the person chose that needs configuring is the one configured.
 
-### Chat-first start (specified)
+### Chat-first web startup
 
-A new web workspace opens a chat with Guide. The eight steps stay available through
-`Advanced setup` and the terminal. See [ADR 0003](../adr/0003-chat-first-workspace.md)
-for the proposed runtime, safety and migration rules.
+`npm start` opens a persistent Guide chat for first-time and unfinished web setups. Discovery uses a declared on-device provider with a credential-free model list. Guide identifies the scripted demo when no model is available. Configured workspaces keep their setup records, and cloud configs receive `EGRESS_REFUSED` before setup-state evaluation. Starter coding uses an explicitly opened folder and asks before writes. Commands cannot run under the starter policy. The eight steps remain available under advanced setup and in the terminal. See [ADR 0003](../adr/0003-chat-first-workspace.md).
 
 ## Contract touchpoints
 
@@ -138,7 +136,7 @@ command, finishing in under a second locally.
 
 ## Slices
 
-- `CAP-22.8` (`bloom`, milestone `M3`, status `proposed`): Guide chat and optional conversational personalization.
+- `CAP-22.8` (`bloom`, milestone `M3`, status `landed`): chat-first startup and the advanced setup entry point (bloom#39).
 
 - `CAP-22.1` (`bloom`, milestone `M3`, status `landed`): the scripted first-run setup, the
   answers and template modes, the three stored records, and typed readiness.
@@ -184,6 +182,8 @@ None. The eight steps and their copy are the umbrella's canonical setup script, 
 with the product decisions of 2026-11-25.
 
 ## Evidence
+
+- `test/starter-web.test.mjs` covers Guide replay, detected-model calls with a stub, partial setup, and starter coding decisions. `checks/browser.mjs` exercises chat-first startup and advanced setup with Chromium.
 
 - `CAP-22.1`: `test/setup.test.mjs` exercises the three public Vivarium templates in both
   setup modes. Matching kinds retain template settings. A different kind or a blank agent
@@ -233,7 +233,8 @@ with the product decisions of 2026-11-25.
 
 ## Changes
 
-- `2026-11-29`: Specify the chat-first web workspace and make the eight-step web flow advanced.
+- `2026-11-29`: Open Guide without setup or model credentials while keeping the eight steps under advanced setup (bloom#39).
+- `2026-11-29`: Specify the chat-first web workspace and make the eight-step web flow advanced (bloom#38).
 
 - `2026-11-29`: Ensure `createWebWorkspace` opens first-run (`SETUP_INCOMPLETE`) rather than `EGRESS_REFUSED` when a leftover cloud provider is present with unfinished setup or a non-runnable non-local route (such as `subscription`), while preserving `EGRESS_REFUSED` for a completed `local-model` setup with a cloud config (CAP-22, follow-up to bloom#29).
 - `2026-11-29`: Apply a template only to the selected first-agent kind in interactive

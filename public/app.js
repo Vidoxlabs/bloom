@@ -14,7 +14,7 @@ const labels = {
 const state = {
   sessions: [], session: null, stream: null, currentTurn: null, turnState: 'idle',
   submitting: false, starting: false, connected: false, tools: new Map(),
-  approvals: new Map(), messages: new Map(), adapterLabels: new Map(), usage: {},
+  starter: null, approvals: new Map(), messages: new Map(), adapterLabels: new Map(), usage: {},
 };
 
 function node(tag, text, className) {
@@ -115,11 +115,17 @@ function selectSession(session) {
   state.messages.clear();
   clearActivity();
   $('transcript').replaceChildren();
-  const waiting = node('p', session.adapter === 'team' ? 'Give the head agent a task. Check the shared desktop when the team needs evidence.' : 'Start a turn in this workspace.', 'empty');
+  const guide = session.adapter === 'guide';
+  const waiting = node('p', guide ? 'Welcome. I’m Guide. Tell me what you want to do, or ask for help setting up your own assistants.'
+    : session.adapter === 'team' ? 'Give the head agent a task. Check the shared desktop when the team needs evidence.'
+      : 'Start a turn in this workspace.', 'empty');
   waiting.id = 'conversation-placeholder';
   $('transcript').append(waiting);
   $('session-title').textContent = session.title;
-  const showPath = session.adapter !== 'team';
+  const showPath = session.adapter !== 'team' && !guide;
+  $('model').parentElement.hidden = guide;
+  $('guide-model-panel').hidden = !guide || !state.starter;
+  $('prompt').placeholder = guide ? 'Message Guide' : session.adapter === 'team' ? 'Give your team a task' : 'Tell the agent what to work on';
   $('session-path').textContent = showPath ? session.workspace : '';
   $('session-path').title = showPath ? session.workspace : '';
   $('session-path').hidden = !showPath;
@@ -399,27 +405,98 @@ $('stop').onclick = async () => {
   catch (failure) { if (state.session.id === session.id) error(failure.message); }
 };
 
-try {
-  const info = await request('/api/info');
-  // An unfinished setup opens the first-run screen instead of the workspace: the same
-  // flow, the same records, and real turns stay refused until it completes.
-  if (info.setup === 'incomplete') {
-    $('runtime').textContent = 'First-run setup';
-    await firstRunView({ $, node, request, error }).open();
-  } else {
-    state.adapterLabels = new Map(info.adapters.map(({ id, label }) => [id, label]));
-    // A coding session needs a runtime. Without one, offer teams only.
-    if (!info.adapters.length) {
-      $('kind').querySelector('option[value="direct"]')?.remove();
-      $('empty-direct').hidden = true;
-    }
-    $('runtime').textContent = info.teamProvider.label;
-    $('team-model').value = info.teamProvider.model;
-    $('workspace').value = info.defaultWorkspace ?? '';
-    await Promise.all([refreshSessions(), team.loadPersonas()]);
-    const last = state.sessions.find(session => session.id === localStorage.getItem('vibloom.session'));
-    if (last ?? state.sessions[0]) selectSession(last ?? state.sessions[0]);
+function showStarter(info) {
+  state.starter = info;
+  const local = info.mode === 'local';
+  $('runtime').textContent = local ? 'Local model' : 'Scripted demo';
+  $('guide-model-status').textContent = local ? 'Found a model on this computer' : 'Guide is using the scripted demo.';
+  $('guide-model-toggle').textContent = local ? 'Turn off local model' : 'Connect a model';
+}
+
+async function connectGuideModel(input) {
+  try {
+    showStarter(await request('/api/starter/model', input));
+    $('guide-model-form').hidden = true;
+    $('guide-model-endpoint').value = '';
+    $('guide-model-toggle').focus();
+    error();
+  } catch (failure) { error(failure.message); }
+}
+
+$('guide-model-toggle').onclick = () => {
+  if (state.starter?.mode === 'local') return connectGuideModel({ enabled: false });
+  $('guide-model-form').hidden = !$('guide-model-form').hidden;
+  if (!$('guide-model-form').hidden) $('guide-model-endpoint').focus();
+};
+$('guide-model-form').onsubmit = event => {
+  event.preventDefault();
+  return connectGuideModel({ endpoint: $('guide-model-endpoint').value });
+};
+
+function syncAdapters(adapters) {
+  state.adapterLabels = new Map([...adapters.map(({ id, label }) => [id, label]), ['guide', 'Guide']]);
+  const direct = $('kind').querySelector('option[value="direct"]');
+  const emptyDirect = $('empty-direct');
+  if (!adapters.length) {
+    direct?.remove();
+    if (emptyDirect) emptyDirect.hidden = true;
+    return;
   }
+  if (!direct) {
+    const option = node('option', 'Coding session');
+    option.value = 'direct';
+    $('kind').append(option);
+  }
+  if (emptyDirect) emptyDirect.hidden = false;
+}
+
+function clearStarter() {
+  state.starter = null;
+  $('guide-model-panel').hidden = true;
+  $('guide-model-form').hidden = true;
+  $('advanced-setup').hidden = true;
+}
+
+let advanced;
+
+async function applyWorkspaceInfo() {
+  const info = await request('/api/info');
+  const guide = info.starter;
+  syncAdapters(info.adapters);
+  $('runtime').textContent = info.teamProvider.label;
+  $('team-model').value = info.teamProvider.model;
+  $('workspace').value = info.defaultWorkspace ?? '';
+  if (guide) showStarter(guide);
+  else clearStarter();
+  if (info.advancedSetup && guide) {
+    advanced ??= firstRunView({ $, node, request });
+    const button = $('advanced-setup');
+    button.hidden = false;
+    button.textContent = guide.resume ? 'Resume advanced setup' : 'Advanced setup';
+    button.onclick = () => advanced.open();
+    $('leave-advanced-setup').onclick = async () => {
+      advanced?.close();
+      document.querySelector('main.layout:not(#first-run)').hidden = false;
+      try {
+        const refreshed = await applyWorkspaceInfo();
+        await Promise.all([refreshSessions(), team.loadPersonas()]);
+        if (refreshed.starter) button.focus();
+        else $('new-session').focus();
+      } catch (failure) {
+        $('runtime').textContent = 'Unavailable';
+        error(failure.message);
+      }
+    };
+  }
+  return info;
+}
+
+try {
+  const info = await applyWorkspaceInfo();
+  await Promise.all([refreshSessions(), team.loadPersonas()]);
+  const wanted = info.starter?.sessionId ?? localStorage.getItem('vibloom.session');
+  const last = state.sessions.find(session => session.id === wanted);
+  if (last ?? state.sessions[0]) selectSession(last ?? state.sessions[0]);
 } catch (failure) {
   $('runtime').textContent = 'Unavailable';
   error(failure.message);

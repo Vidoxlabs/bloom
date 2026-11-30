@@ -21,6 +21,9 @@ export class Store {
       PRAGMA journal_mode = WAL;
       PRAGMA foreign_keys = ON;
       PRAGMA busy_timeout = 3000;
+      CREATE TABLE IF NOT EXISTS workspace_preferences (
+        name TEXT PRIMARY KEY, value TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS sessions (
         id TEXT PRIMARY KEY, workspace TEXT NOT NULL, adapter TEXT NOT NULL,
         title TEXT NOT NULL, native_id TEXT, model TEXT, updated_at TEXT NOT NULL
@@ -61,6 +64,37 @@ export class Store {
     this.db.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?, NULL, ?, ?)')
       .run(id, workspace, adapter, 'New session', model, this.now());
     return this.getSession(id);
+  }
+
+  guideModelPreference() {
+    const row = this.db.prepare("SELECT value FROM workspace_preferences WHERE name = 'guide-model'").get();
+    return row ? JSON.parse(row.value) : null;
+  }
+
+  saveGuideModelPreference(value) {
+    this.db.prepare("INSERT OR REPLACE INTO workspace_preferences VALUES ('guide-model', ?)").run(JSON.stringify(value));
+  }
+
+  ensureGuideSession(workspace) {
+    return this.transaction(() => {
+      const existing = this.db.prepare("SELECT id FROM sessions WHERE adapter = 'guide' ORDER BY updated_at LIMIT 1").get();
+      if (existing) return existing.id;
+      const { id } = this.createSession({ workspace, adapter: 'guide', model: null });
+      this.db.prepare("UPDATE sessions SET title = 'Guide' WHERE id = ?").run(id);
+      return id;
+    });
+  }
+
+  guideHistory(sessionId) {
+    return this.db.prepare(`
+      SELECT type, data FROM events
+      WHERE session_id = ? AND turn_id <> (SELECT id FROM turns WHERE session_id = ? AND status = 'running')
+        AND type IN ('user.message', 'assistant.delta')
+      ORDER BY seq DESC LIMIT 12
+    `).all(sessionId, sessionId).reverse().map(({ type, data }) => ({
+      role: type === 'user.message' ? 'user' : 'assistant',
+      text: JSON.parse(data).text.slice(0, 2000),
+    }));
   }
 
   getSession(id) {

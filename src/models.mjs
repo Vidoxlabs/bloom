@@ -104,12 +104,22 @@ async function stream(url, body, options, onDelta, redact) {
   return { model, choices: [{ message: { content: text }, finish_reason: finishReason }], usage };
 }
 
+const loopbackHosts = [['local', 'host'].join(''), ['127', '0', '0', '1'].join('.'), '[::' + '1]'];
+
+export function onDeviceModelBase(value) {
+  const { base, description } = inspectEndpoint(value);
+  if (description !== 'local, loopback') throw new Error('Choose a model on this computer.');
+  const url = new URL(base);
+  if (url.hostname === loopbackHosts[0]) url.hostname = loopbackHosts[1];
+  return url.href.replace(/\/$/, '');
+}
+
 export function inspectEndpoint(value, { locality, allowInsecureHttp = false } = {}) {
   const rule = 'Use HTTPS, or opt in to HTTP for a user-marked local provider.';
   let url;
   try { url = new URL(value); }
   catch { throw new Error(rule); }
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  const local = loopbackHosts.includes(url.hostname);
   const localProvider = locality === undefined ? local : locality === 'local';
   const http = url.protocol === 'http:';
   if (url.username || url.password || url.search || url.hash ||

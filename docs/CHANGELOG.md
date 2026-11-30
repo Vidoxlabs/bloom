@@ -6,6 +6,7 @@ Earlier history lives in git history and [docs/architecture.md](architecture.md)
 
 ### Added
 
+- Open a persistent Guide chat without setup, using a declared on-device model or a labelled scripted demo (CAP-22, bloom#39).
 - Specify chat-first web startup, conversational personalization and the advanced setup entry point (CAP-22, bloom#38).
 
 - The web first-run screen: without completed setup, the local web workspace opens on the same eight steps over the same flow module the terminal renders, writes the same records through the same store functions, and refuses real turns with the same typed reasons until setup completes. Nothing is preselected, autonomy included; the page never takes a key (an own-key route shows the one terminal command that runs the operating system's own prompt, and the screen reports when the key is present; a platform without an adapter names the environment setting), and a local-model route takes the endpoint as a field into the private config (CAP-22, bloom#29).

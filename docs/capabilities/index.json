@@ -634,9 +634,9 @@
         },
         {
           "id": "CAP-22.8",
-          "title": "Open a guide chat before setup and offer resumable personalization",
+          "title": "Open a persistent Guide chat before setup with an on-device model or labelled demo",
           "milestone": "M3",
-          "status": "proposed"
+          "status": "landed"
         }
       ],
       "toolIds": [],
@@ -648,6 +648,7 @@
         "test/session-gate.test.mjs",
         "test/setup.test.mjs",
         "test/web-first-run.test.mjs",
+        "test/starter-web.test.mjs",
         "test/coding-loop.test.mjs",
         "test/cli-coding.test.mjs",
         "test/locked-git-pins.test.mjs"

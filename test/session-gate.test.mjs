@@ -232,16 +232,19 @@ test('chat and run refuse a real session without completed setup, and the demo i
   }
 });
 
-test('the web workspace refuses real turns without completed setup', async () => {
+test('the web workspace starts Guide while terminal setup is unfinished, and preserves a finished configuration', async () => {
   const { createWebWorkspace } = await import('../src/web.mjs');
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-gate-web-')));
   try {
     const dataDirectory = join(directory, 'data');
     configureProvider(dataDirectory);
-    assert.throws(() => createWebWorkspace({ dataDirectory }), (error) =>
-      error.code === 'SETUP_INCOMPLETE' && /setup-not-run/.test(error.message));
+    const initial = createWebWorkspace({ dataDirectory });
+    assert.equal(initial.starter.snapshot().mode, 'demo');
+    initial.store.close();
     completeSetup(dataDirectory, { level: 2 });
     const web = createWebWorkspace({ dataDirectory, fetcher: () => { throw new Error('no turns here'); } });
+    assert.equal(web.starter, undefined);
+    assert.ok(web.harness['info']().adapters.some(({ id }) => id === 'coding'));
     web.store.close();
   } finally {
     rmSync(directory, { recursive: true, force: true });
