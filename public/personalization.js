@@ -11,6 +11,8 @@ export function personalizationView({ $, node, request, error, onAssistant, onPo
   const panel = $('guide-personalization-panel');
   const body = $('personalization-body');
   const chip = $('autonomy-chip');
+  const chipLabel = $('autonomy-label');
+  const chipDescription = $('autonomy-description');
   const settings = $('workspace-settings');
   let progress = null;
   let isGuide = false;
@@ -108,9 +110,18 @@ export function personalizationView({ $, node, request, error, onAssistant, onPo
     }
     chip.hidden = false;
     chip.setAttribute('aria-expanded', String(settingsOpen));
-    chip.textContent = progress.autonomyLevel
+    const title = progress.autonomyLevel
       ? `${levelNames[progress.autonomyLevel - 1]} · Level ${progress.autonomyLevel}`
       : 'Starter safety · Level 2';
+    const detail = progress.autonomyLevel
+      ? levelDetails[progress.autonomyLevel - 1]
+      : 'Reads from folders you open. Other actions ask.';
+    if (chipLabel && chipDescription) {
+      chipLabel.textContent = title;
+      chipDescription.textContent = detail;
+    } else {
+      chip.textContent = title;
+    }
     renderSettings();
 
     panel.hidden = !isGuide;

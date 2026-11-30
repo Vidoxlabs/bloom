@@ -8,6 +8,7 @@ const assets = new Map([
   ...['geist-400','geist-600','geist-mono-400'].map(name => ['/fonts/' + name + '.woff2', ['fonts/' + name + '.woff2', 'font/woff2']]),
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/personalization.js', ['personalization.js', 'text/javascript; charset=utf-8']],
+  ['/workspace-view.js', ['workspace-view.js', 'text/javascript; charset=utf-8']],
   ['/first-run.js', ['first-run.js', 'text/javascript; charset=utf-8']],
   ['/coding-view.js', ['coding-view.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],

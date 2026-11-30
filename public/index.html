@@ -3,14 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light dark">
   <title>Bloom</title>
   <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <header class="masthead"><a class="brand" href="/">bloom</a><span id="runtime" class="runtime">Connecting</span></header>
+  <!-- Generated brand artwork -->
+  <svg aria-hidden="true" class="brand-artwork" width="0" height="0">
+    <defs>
+      <symbol id="brand-mark" viewBox="5 5 38 38"><path d="M 7.03 12.428 23 21.3 23 3.556Z"/><path d="M 25 3.556 25 21.3 40.97 12.428Z"/><path d="M 6 19.856 24 29.856 42 19.856 42 14.144 24.763 23.72 24.742 23.742 24.666 23.812 24.583 23.873 24.495 23.926 24.402 23.97 24.305 24.005 24.205 24.03 24.103 24.045 24 24.05 23.897 24.045 23.795 24.03 23.695 24.005 23.598 23.97 23.505 23.926 23.417 23.873 23.334 23.812 23.258 23.742 23.237 23.72 6 14.144Z"/><path d="M 6 35 23 44.444 23 31.588 6 22.144Z"/><path d="M 42 35 42 22.144 25 31.588 25 44.444Z"/></symbol>
+      <symbol id="brand-wordmark" viewBox="0 0 641 104"><path d="M 38.85 102 2.7 2H 21.92L 49.97 81.55L 77.94 2H 97.16L 60.9 102ZM 103.44 102V 26.79H 121.47V 102ZM 103.1 16.73V 0.79H 121.8V 16.73ZM 163.86 103.69Q 154.25 103.69 147.25 98.87Q 140.25 94.06 136.48 85.24Q 132.7 76.42 132.7 64.39Q 132.7 52.37 136.51 43.55Q 140.31 34.73 147.34 29.92Q 154.37 25.1 163.86 25.1Q 171.72 25.1 177.69 28.35Q 183.66 31.61 186.7 37.44V 2H 204.73V 102H 187.66L 187.24 90.85Q 184.14 96.9 177.94 100.3Q 171.75 103.69 163.86 103.69ZM 169.3 89.1Q 174.9 89.1 178.77 86.23Q 182.65 83.35 184.68 77.82Q 186.7 72.28 186.7 64.39Q 186.7 56.34 184.68 50.85Q 182.65 45.35 178.77 42.52Q 174.9 39.69 169.3 39.69Q 161.07 39.69 156.21 46.3Q 151.35 52.9 151.35 64.39Q 151.35 75.69 156.24 82.39Q 161.13 89.1 169.3 89.1ZM 252.93 103.69Q 241.8 103.69 233.46 98.85Q 225.13 94 220.54 85.14Q 215.94 76.28 215.94 64.39Q 215.94 52.42 220.54 43.63Q 225.13 34.85 233.46 29.97Q 241.8 25.1 252.93 25.1Q 264.06 25.1 272.35 29.97Q 280.65 34.85 285.24 43.63Q 289.83 52.42 289.83 64.39Q 289.83 76.28 285.24 85.14Q 280.65 94 272.35 98.85Q 264.06 103.69 252.93 103.69ZM 252.93 89.1Q 261.63 89.1 266.41 82.58Q 271.18 76.06 271.18 64.39Q 271.18 52.79 266.41 46.24Q 261.63 39.69 252.93 39.69Q 244.23 39.69 239.41 46.24Q 234.59 52.79 234.59 64.39Q 234.59 76.06 239.41 82.58Q 244.23 89.1 252.93 89.1ZM 290.73 102 317.8 63.69 291.69 26.79H 311.24L 328.51 52.37L 345.32 26.79H 365.27L 339.32 63.86L 366.2 102H 346.65L 328.73 74.9L 310.68 102ZM 391.46 102Q 383.18 102 378.31 97.77Q 373.44 93.55 373.44 84.2V 2H 391.47V 82.37Q 391.47 85.3 392.92 86.66Q 394.37 88.03 397.07 88.03H 402.59V 102ZM 433.89 103.69Q 422.17 103.69 414.97 98.28Q 407.77 92.87 407.77 83.18Q 407.77 73.38 413.83 67.92Q 419.89 62.45 432.2 60.03L 457.21 55.15Q 457.21 47.13 453.54 43.1Q 449.86 39.07 442.73 39.07Q 436.17 39.07 432.42 42.07Q 428.68 45.07 427.38 50.76L 409.04 49.83Q 411.21 37.97 419.96 31.54Q 428.7 25.1 442.73 25.1Q 458.79 25.1 467.01 33.17Q 475.24 41.24 475.24 56.31V 83.72Q 475.24 86.7 476.27 87.79Q 477.3 88.87 479.41 88.87H 481.8V 102Q 480.96 102.25 479.07 102.44Q 477.18 102.62 475.27 102.62Q 470.59 102.62 466.94 101.08Q 463.3 99.55 461.27 95.87Q 459.24 92.2 459.24 85.72L 460.87 86.79Q 459.66 91.75 455.97 95.59Q 452.28 99.44 446.62 101.56Q 440.96 103.69 433.89 103.69ZM 437.61 90.56Q 443.61 90.56 447.99 88.21Q 452.37 85.86 454.79 81.59Q 457.21 77.32 457.21 71.63V 67.41L 437.72 71.35Q 431.75 72.54 429.08 75.03Q 426.42 77.52 426.42 81.49Q 426.42 85.8 429.34 88.18Q 432.25 90.56 437.61 90.56ZM 530.28 103.69Q 522.42 103.69 516.54 100.3Q 510.65 96.9 507.41 90.85L 506.99 102H 489.92V 2H 507.94V 37.44Q 510.93 32.34 516.73 28.72Q 522.54 25.1 530.28 25.1Q 539.97 25.1 547.07 29.94Q 554.17 34.79 558.06 43.61Q 561.94 52.42 561.94 64.39Q 561.94 76.37 558.06 85.18Q 554.17 94 547.07 98.85Q 539.97 103.69 530.28 103.69ZM 526.14 89.1Q 533.94 89.1 538.62 82.54Q 543.3 75.97 543.3 64.39Q 543.3 52.73 538.68 46.21Q 534.06 39.69 526.31 39.69Q 520.54 39.69 516.39 42.61Q 512.25 45.52 510.1 51.04Q 507.94 56.56 507.94 64.39Q 507.94 72 510.1 77.56Q 512.25 83.13 516.35 86.11Q 520.45 89.1 526.14 89.1ZM 603.72 103.69Q 592.2 103.69 584.66 100.42Q 577.13 97.15 573.23 91.42Q 569.32 85.69 568.76 78.31L 587.18 77.52Q 588.2 83.38 591.96 86.66Q 595.72 89.94 603.77 89.94Q 610.08 89.94 613.45 87.87Q 616.82 85.8 616.82 81.44Q 616.82 78.87 615.62 77.18Q 614.42 75.49 610.96 74.21Q 607.49 72.93 600.79 71.75Q 589.41 69.72 582.96 66.82Q 576.51 63.92 573.89 59.55Q 571.27 55.18 571.27 48.82Q 571.27 38.25 579.37 31.68Q 587.46 25.1 603.13 25.1Q 614 25.1 620.94 28.52Q 627.89 31.94 631.47 37.69Q 635.04 43.44 635.63 50.39L 617.38 51.24Q 617.21 47.72 615.63 44.9Q 614.06 42.08 610.96 40.46Q 607.86 38.85 602.85 38.85Q 596.45 38.85 593.18 41.41Q 589.92 43.97 589.92 48.14Q 589.92 51.18 591.23 53.14Q 592.54 55.1 595.79 56.32Q 599.04 57.55 604.62 58.45Q 616.23 60.17 622.99 63.1Q 629.75 66.03 632.61 70.46Q 635.47 74.9 635.47 81.21Q 635.47 92 626.83 97.85Q 618.2 103.69 603.72 103.69Z"/></symbol>
+    </defs>
+  </svg>
+  <!-- End generated brand artwork -->
+  <a class="skip-link primary" href="#workspace-chat">Skip to chat</a>
+  <header class="masthead">
+    <div class="brand-group">
+      <button type="button" id="navigation-toggle" class="quiet navigation-toggle" aria-controls="workspace-navigation" aria-expanded="true" hidden>Menu</button>
+      <a class="brand" href="/" aria-label="Bloom home">
+        <svg class="brand-mark" aria-hidden="true" width="38" height="38"><use href="#brand-mark"/></svg>
+        <span>Bloom</span>
+      </a>
+    </div>
+    <span id="runtime" class="runtime" role="status">Connecting</span>
+  </header>
   <main id="first-run" class="first-run" hidden aria-label="Advanced setup">
     <section class="conversation" aria-label="Setup steps">
       <div class="conversation-head"><div class="session-heading"><h1 id="first-run-title">Advanced setup</h1><p class="path">Nothing is preselected. Every choice is yours.</p></div></div>
@@ -33,8 +51,8 @@
     </section>
   </main>
   <main class="layout">
-    <aside class="sessions" aria-label="Workspaces">
-      <div class="section-head"><h2>Workspaces</h2><button id="new-session" class="quiet" aria-expanded="false" aria-controls="session-form">+ New</button></div>
+    <aside id="workspace-navigation" class="sessions" aria-label="Workspace navigation">
+      <div class="section-head"><h2>Assistants</h2><button id="new-session" class="quiet" type="button" aria-label="New workspace" aria-expanded="false" aria-controls="session-form">New</button></div>
       <form id="session-form" class="stack inset" hidden>
         <label>Workspace type<select id="kind"><option value="team">Team</option><option value="direct">Coding session</option></select></label>
         <div id="team-setup" class="stack">
@@ -52,14 +70,40 @@
         <label id="direct-setup" hidden>Workspace directory<input id="workspace" placeholder="Blank starts in Scratch" autocomplete="off"></label>
         <div class="form-actions"><button class="quiet" id="dismiss-session" type="button">Close</button><button class="primary" id="create-session" type="submit">Create team</button></div>
       </form>
-      <button id="advanced-setup" class="quiet" type="button" hidden>Advanced setup</button>
       <nav id="session-list" aria-label="Saved workspaces"></nav>
-      <section class="personas" aria-labelledby="personas-heading"><div class="section-head"><h2 id="personas-heading">Personas</h2><button id="new-persona" class="quiet">+ New</button></div>
-        <p class="hint">Saved specialists any head agent can recruit by name.</p><ul id="personas" class="list"></ul>
-      </section>
+      <details class="rail-section">
+        <summary>Files</summary>
+        <p id="files-empty" class="hint">Open a team to see files on its Shared desktop.</p>
+        <section id="shared-desktop-files" hidden aria-labelledby="shared-desktop-heading">
+          <div class="section-head"><h2 id="shared-desktop-heading">Shared desktop</h2><button class="quiet" id="new-source" type="button">Add file</button></div>
+          <p class="hint">Files every agent on this computer can open and reuse. Check files to include with the next task.</p><ul id="files" class="list"></ul>
+        </section>
+      </details>
+      <details class="rail-section personas">
+        <summary>Personas</summary>
+        <p class="hint">Saved specialists any head agent can recruit by name.</p>
+        <button id="new-persona" class="quiet" type="button">New persona</button>
+        <ul id="personas" class="list" aria-label="Saved personas"></ul>
+      </details>
+      <div class="rail-footer">
+        <button id="workspace-settings" class="quiet rail-action" type="button" hidden>Settings</button>
+        <button id="advanced-setup" class="quiet rail-action" type="button" hidden>Advanced setup</button>
+        <label class="theme-control" for="workspace-theme">Theme
+          <select id="workspace-theme">
+            <option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option>
+          </select>
+        </label>
+        <svg class="brand-wordmark" role="img" aria-label="Vidoxlabs" width="94" height="16"><use href="#brand-wordmark"/></svg>
+      </div>
     </aside>
-    <section class="conversation" aria-label="Group conversation">
-      <div class="conversation-head"><div class="session-heading"><h1 id="session-title">Workspace</h1><p id="session-path" class="path" hidden></p></div><div class="head-controls"><button id="autonomy-chip" class="quiet" type="button" hidden></button><span id="connection" class="connection" aria-live="polite"></span></div></div>
+    <section class="conversation workspace-conversation" id="workspace-chat" tabindex="-1" aria-labelledby="session-title">
+      <div class="conversation-head">
+        <div class="session-heading"><h1 id="session-title">Workspace</h1><p id="session-path" class="path" hidden></p><span id="connection" class="connection" aria-live="polite"></span></div>
+        <button id="autonomy-chip" class="quiet autonomy-chip" type="button" aria-labelledby="autonomy-label" aria-describedby="autonomy-description" hidden>
+          <span id="autonomy-label">Starter safety · Level 2</span>
+          <span id="autonomy-description">Reads from folders you open. Other actions ask.</span>
+        </button>
+      </div>
       <section class="stack inset" id="workspace-settings" aria-label="Workspace safety and setup" hidden></section>
       <section class="stack inset" id="guide-model-panel" aria-label="Guide model" hidden>
         <p id="guide-model-status" role="status"></p>
@@ -73,9 +117,10 @@
       <section class="stack inset" id="guide-personalization-panel" aria-label="Personalize your workspace" hidden>
         <div id="personalization-body" class="stack"></div>
       </section>
-      <div class="transcript" id="transcript" role="log" aria-label="Chat history">
+      <div class="transcript" id="transcript" role="log" aria-label="Chat history" tabindex="0">
         <div class="empty"><h2>What should we work on?</h2><p>Give a head agent a brief. Follow the handoffs and open the files your team produces.</p><div class="empty-actions"><button id="empty-start" class="primary">Create a team</button><button id="empty-direct" class="quiet">Create a coding session</button></div></div>
       </div>
+      <div id="approvals" role="region" aria-label="Approvals" aria-live="polite"></div>
       <form class="composer" id="composer" hidden>
         <div id="recipient-row" class="recipient-row" hidden><label>To <select id="recipient"></select></label><button type="button" class="text-button" id="sample-brief">Try a sample task</button></div>
         <label class="sr-only" for="prompt">Message</label><textarea id="prompt" maxlength="32000" rows="3" placeholder="Give your team a task" required></textarea>
@@ -87,19 +132,16 @@
     <aside class="activity" aria-label="Inspector">
       <div id="team-inspector" hidden>
         <section><h2>Team</h2><ul id="members" class="list"></ul></section>
-        <section><div class="section-head"><h2>Shared desktop</h2><button class="quiet" id="new-source">Add file</button></div>
-          <p class="hint">Files every agent on this computer can open and reuse. Check files to include with the next task.</p><ul id="files" class="list"></ul>
-        </section>
         <section><div class="section-head"><h2>Notes</h2><button class="quiet" id="new-note">Add note</button></div><ul id="notes" class="list"></ul>
           <h3 id="suggestions-heading" class="usage-heading" hidden>Suggested by agents</h3><p id="suggestions-hint" class="hint" hidden>Agents never use a suggestion until you keep it.</p><ul id="suggestions" class="list" aria-labelledby="suggestions-heading"></ul>
         </section>
       </div>
       <div class="section-head"><h2>Activity</h2><span id="turn-state" class="turn-state" role="status" data-state="idle">Idle</span></div>
       <p class="activity-empty" id="activity-empty">Activity appears when a turn starts.</p><h3 id="usage-heading" class="usage-heading">Usage</h3><div id="usage" aria-live="polite"></div>
-      <div id="approvals" aria-label="Pending approvals"></div><ol id="plan" class="plan" aria-label="Agent plan"></ol><ul id="tools" class="tools" aria-label="Tool call trace"></ul>
+      <ol id="plan" class="plan" aria-label="Agent plan"></ol><ul id="tools" class="tools" aria-label="Tool call trace"></ul>
     </aside>
   </main>
-  <dialog id="editor"><form id="editor-form" class="stack"><h2 id="editor-title">Add a file</h2>
+  <dialog id="editor" aria-labelledby="editor-title"><form id="editor-form" class="stack"><h2 id="editor-title">Add a file</h2>
     <label id="source-name">Title<input id="source-title" maxlength="140"></label>
     <label id="source-address">Link<input id="source-url" type="url" placeholder="Website or GitHub repository"></label>
     <label><span id="body-label">Or paste text</span><textarea id="source-body" rows="8" maxlength="16000"></textarea></label>
@@ -110,7 +152,7 @@
     </div>
     <p id="editor-error" class="error" role="alert"></p><div class="form-actions"><button id="editor-close" class="quiet" type="button">Cancel</button><button class="primary" type="submit">Save</button></div>
   </form></dialog>
-  <dialog id="persona-dialog"><form id="persona-form" class="stack"><h2 id="persona-title">New persona</h2>
+  <dialog id="persona-dialog" aria-labelledby="persona-title"><form id="persona-form" class="stack"><h2 id="persona-title">New persona</h2>
     <label>Name<input id="persona-name" maxlength="40" required></label>
     <label>Jurisdiction<textarea id="persona-charter" rows="3" maxlength="600" required placeholder="What is this specialist responsible for?"></textarea></label>
     <label>Voice<input id="persona-voice" maxlength="300" placeholder="Clear and specific."></label>
@@ -120,7 +162,7 @@
     <p id="persona-error" class="error" role="alert"></p>
     <div class="form-actions"><button id="persona-delete" class="quiet" type="button" hidden>Delete</button><button id="persona-close" class="quiet" type="button">Cancel</button><button class="primary" type="submit">Save</button></div>
   </form></dialog>
-  <dialog id="reader"><div class="stack"><h2 id="reader-title"></h2><p id="reader-lineage" class="hint"></p><ul id="reader-parents" class="list"></ul>
+  <dialog id="reader" aria-labelledby="reader-title"><div class="stack"><h2 id="reader-title"></h2><p id="reader-lineage" class="hint"></p><ul id="reader-parents" class="list"></ul>
     <p id="reader-history-label" class="hint" hidden>Other revisions</p><ul id="reader-history" class="list" aria-labelledby="reader-history-label"></ul><pre id="reader-body"></pre>
     <div class="form-actions"><a id="download" class="primary" download>Download Markdown</a><button id="reader-close" class="quiet">Close</button></div></div></dialog>
 </body>

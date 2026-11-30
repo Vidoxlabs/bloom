@@ -149,6 +149,7 @@ test('a person can brief a team, open its reviewed file and return on a phone', 
   await page.getByLabel('Head agent name',{exact:true}).fill('Desk lead');
   await page.getByRole('button',{name:'Create team',exact:true}).click();
   assert.equal(await page.locator('#session-path').isHidden(),true);
+  await page.locator('summary', {hasText: /^Files$/}).click();
   await page.getByRole('heading',{name:'Shared desktop',exact:true}).waitFor();
   await page.getByText('Files every agent on this computer can open and reuse.').waitFor();
   assert.match(await page.locator('#members summary').first().innerText(),/^Desk lead · Head agent$/);
@@ -167,6 +168,7 @@ test('a person can brief a team, open its reviewed file and return on a phone', 
   assert.equal(await page.locator('#reader-body').innerText(),'Four samples were collected.');
   await page.getByRole('button',{name:'Close',exact:true}).last().click();
   await page.reload();
+  await page.locator('summary', {hasText: /^Files$/}).click();
   await page.getByRole('button',{name:'Open Assembler · Reviewed guide',exact:true}).waitFor();
   assert.match(await page.locator('#usage summary').innerText(), /4\/6 model calls · tokens unreported/);
   assert.equal(await page.locator('#usage-heading').isVisible(),true);
@@ -175,6 +177,7 @@ test('a person can brief a team, open its reviewed file and return on a phone', 
   for (const width of [1440,390]) {
     await page.setViewportSize({width,height:900});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),true);
+    if (width === 390) await page.getByRole('button', { name: 'Menu' }).click();
     const actionLines = await page.locator('#files .text-button').evaluateAll(buttons => buttons.map(button => {
       const label = document.createRange();
       label.selectNodeContents(button);
@@ -190,8 +193,8 @@ test('a person can brief a team, open its reviewed file and return on a phone', 
       const button = getComputedStyle(document.querySelector('#send'));
       const hint = getComputedStyle(document.querySelector('.hint'));
       const rail = getComputedStyle(document.querySelector('.activity'));
-      return [(luminance(button.color)+.05)/(luminance(button.backgroundColor)+.05),
-        (luminance(hint.color)+.05)/(luminance(rail.backgroundColor)+.05), root.fontFamily.startsWith('Geist')];
+      const ratio = (a, b) => (Math.max(luminance(a), luminance(b))+.05)/(Math.min(luminance(a), luminance(b))+.05);
+      return [ratio(button.color, button.backgroundColor), ratio(hint.color, rail.backgroundColor), root.fontFamily.startsWith('Geist')];
     });
     assert.ok(contrast[0] >= 4.5 && contrast[1] >= 4.5 && contrast[2]);
     if (process.env.BLOOM_UI_EVIDENCE) {
@@ -217,9 +220,10 @@ test('a person can brief a team, open its reviewed file and return on a phone', 
   await page.getByRole('button',{name:'Close',exact:true}).last().click();
 
   // Persona library: save a specialist once, and any head agent can recruit it.
-  const library = page.getByRole('region',{name:'Personas'});
+  const library = page.locator('details.personas');
+  await library.locator('summary').click();
   await library.getByText('Saved specialists any head agent can recruit by name.').waitFor();
-  await library.getByRole('button',{name:'+ New',exact:true}).click();
+  await library.getByRole('button',{name:'New persona',exact:true}).click();
   const personaForm = page.locator('#persona-dialog[open]');
   await personaForm.getByRole('heading',{name:'New persona',exact:true}).waitFor();
   assert.equal(await personaForm.getByLabel('Model',{exact:true}).evaluate(field => document.getElementById(field.getAttribute('aria-describedby')).textContent),"Leave blank to use the team's model.");
@@ -360,4 +364,74 @@ test('Guide personalizes an assistant in chat, picks autonomy explicitly, and ha
   await page.getByRole('button', { name: 'Send', exact: true }).click({ timeout: 3000 });
   await page.locator('.message.is-assistant header').filter({ hasText: 'Kai' }).waitFor({ timeout: 3000 });
   assert.deepEqual(errors, []);
+});
+
+test('keyboard controls, theme contrast and approval decisions work in the workspace', async t => {
+  const host = await startDemo(t);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ colorScheme: 'dark', reducedMotion: 'reduce', viewport: { width: 390, height: 880 } });
+  await page.goto(host);
+  const navigation = page.getByRole('complementary', { name: 'Workspace navigation' });
+  const menu = page.getByRole('button', { name: 'Menu' });
+  assert.equal(await navigation.isHidden(), true);
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Skip to chat');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'workspace-chat');
+  assert.equal(await page.locator('#workspace-chat').evaluate(element => getComputedStyle(element).outlineStyle), 'solid');
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await menu.getAttribute('aria-expanded'), 'true');
+  await navigation.getByRole('button', { name: 'New workspace' }).focus();
+  await page.keyboard.press('Escape');
+  assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'navigation-toggle');
+
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await page.getByRole('button', { name: 'Create a coding session' }).click();
+  await page.getByRole('button', { name: 'Create coding session', exact: true }).click();
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await page.waitForFunction(() => !document.getElementById('send').disabled);
+  await composer.focus();
+  await page.keyboard.type('Read the notes.');
+  await page.keyboard.press('Enter');
+  const approval = page.getByRole('article', { name: 'Approval needed Read workspace notes' });
+  await approval.waitFor();
+  assert.equal(await approval.getByText('Scripted demo approval').isVisible(), true);
+  assert.equal(await approval.getByRole('button', { name: 'Allow once' }).isVisible(), true);
+  async function contrastRatios() {
+    return page.evaluate(() => {
+      function luminance(rgb) {
+        const linear = rgb.match(/[\d.]+/g).slice(0, 3).map(value => {
+          const channel = Number(value) / 255;
+          return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+        });
+        return linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722;
+      }
+      function ratio(first, second) {
+        const foreground = luminance(first);
+        const background = luminance(second);
+        return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05);
+      }
+      const root = getComputedStyle(document.documentElement);
+      const panel = getComputedStyle(document.querySelector('.approval'));
+      const setting = getComputedStyle(document.querySelector('.approval-setting'));
+      const action = getComputedStyle(document.querySelector('.approval-actions .primary'));
+      return [ratio(root.color, root.backgroundColor), ratio(setting.color, panel.backgroundColor),
+        ratio(action.color, action.backgroundColor), ratio(action.borderColor, action.backgroundColor)];
+    });
+  }
+  for (const theme of ['dark', 'light']) {
+    await page.getByLabel('Theme').selectOption(theme);
+    const ratios = await contrastRatios();
+    assert.ok(ratios.slice(0, 3).every(ratio => ratio >= 4.5) && ratios[3] >= 3, `${theme} ${JSON.stringify(ratios)}`);
+  }
+  await approval.getByRole('button', { name: 'Refuse' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByText('The demo action was declined.').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'prompt');
+  await page.reload();
+  await page.getByText('The demo action was declined.').waitFor();
+  assert.equal(await page.getByLabel('Theme').inputValue(), 'light');
 });

@@ -2,6 +2,7 @@ import { modelRow, outputViewer, toolRow, usageBudget } from './coding-view.js';
 import { teamView } from './team.js';
 import { firstRunView } from './first-run.js';
 import { personalizationView } from './personalization.js';
+import { approvalCard, initWorkspaceChrome } from './workspace-view.js';
 const $ = id => document.getElementById(id);
 const drafts = new Map();
 const pendingSends = new Map();
@@ -42,6 +43,7 @@ function error(message = '') {
 }
 
 const team = teamView({ $, node, request, error, state });
+initWorkspaceChrome();
 
 function sessionEndpoint(id, suffix) { return '/api/sessions/' + id + '/' + suffix; }
 
@@ -125,6 +127,7 @@ function selectSession(session) {
   waiting.id = 'conversation-placeholder';
   $('transcript').append(waiting);
   $('session-title').textContent = session.title;
+  $('workspace-chat').dataset.adapter = session.adapter;
   const showPath = session.adapter !== 'team' && !chat;
   $('model').parentElement.hidden = chat;
   $('guide-model-panel').hidden = !(guide || session.adapter === 'personal-assistant') || !state.starter;
@@ -235,39 +238,34 @@ function renderModelCall(data) {
   $('activity-empty').hidden = true;
 }
 
-function renderApproval({ id, title, detail, options }) {
-  const card = node('div', null, 'approval');
-  card.append(node('strong', 'Approval needed'), node('p', title));
-  if (detail) card.append(node('pre', detail, 'approval-detail'));
-  const actions = node('div', null, 'form-actions');
+function renderApproval(data) {
   const sessionId = state.session.id;
-  for (const option of options) {
-    const button = node('button', option.label, option.kind === 'allow_once' ? 'primary' : 'quiet');
-    button.type = 'button';
-    button.onclick = async () => {
-      for (const item of actions.children) item.disabled = true;
-      try {
-        await request(sessionEndpoint(sessionId, 'permissions/' + id), { optionId: option.id });
-      } catch (failure) {
-        if (state.session?.id === sessionId) error(failure.message);
-        for (const item of actions.children) item.disabled = false;
-      }
-    };
-    actions.append(button);
-  }
-  card.append(actions);
-  state.approvals.set(id, { card });
-  $('approvals').prepend(card);
+  const item = approvalCard(data, async optionId => {
+    try {
+      await request(sessionEndpoint(sessionId, 'permissions/' + data.id), { optionId });
+    } catch (failure) {
+      if (state.session?.id === sessionId) error(failure.message);
+      throw failure;
+    }
+  });
+  state.approvals.set(data.id, item);
+  $('approvals').prepend(item.card);
   $('activity-empty').hidden = true;
 }
 
 function resolveApproval(id, kind) {
   const item = state.approvals.get(id);
   if (!item) return;
-  const label = { allow_once: 'Allowed once', allow_always: 'Allowed always', reject_once: 'Declined', cancelled: 'Request closed' }[kind];
-  item.card.querySelector('strong').textContent = label;
-  item.card.querySelector('.form-actions')?.remove();
+  const labels = {
+    allow_once: 'Allowed once', allow_always: 'Allowed always', allow_class: 'Allowed for this kind',
+    allow_session: 'Allowed for this session', reject_once: 'Declined', cancelled: 'Request closed',
+  };
+  const restoreFocus = item.hasChoiceFocus();
+  item.heading.textContent = labels[kind] ?? 'Request closed';
+  item.actions.remove();
+  item.card.dataset.settled = 'true';
   state.approvals.delete(id);
+  if (restoreFocus) $('prompt').focus();
 }
 
 function apply({ seq, turnId, type, data }) {

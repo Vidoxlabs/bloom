@@ -250,3 +250,13 @@ Memory follows the recall distinctions: confirmed notes are kept apart from agen
 - A memory-engine screen or an intent-engine screen. The persona library is the sidebar section in section 6b, not a separate screen.
 - Planner-prompt edits, README edits, server fallback renames, and test edits.
 - Any string this review does not list. In particular, the empty-state paragraph, the note dialog, the source URL placeholder, and the six-file error stay.
+
+## Changes
+
+### 2026-11-29 workspace layout and interaction
+
+- Guide opens in the conversation. The sidebar contains `Assistants`, `Files`, and `Settings`. `Shared desktop` appears under `Files` for a team. The persona library stays available in the sidebar. `Menu` expands the sidebar on small screens.
+- The safety control shows its active level and a short description of what it permits. Activating the control opens the setting in one step. The active model and demo disclosures stay beside the conversation.
+- Approval cards appear beside the composer, name the action and governing setting, and use `Allow once`, `Allow always` where the adapter offers it, and `Refuse`. The scope-specific labels from the adapter stay visible for per-class and per-session choices. The confirmation stays visible after the action. The transcript is a named log.
+- The brand v1 mark and wordmark come from the videsign revision `c2bd3a0`. `npm run design:sync` uses the emitted CSS and the `brand/` masters together. `Theme` follows the system by default and remembers a person's explicit `Light` or `Dark` choice.
+- `Skip to chat` moves keyboard focus to the conversation. Controls show focus and the interface respects reduced motion.
