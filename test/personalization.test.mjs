@@ -316,7 +316,12 @@ test('CLI bloom setup --own-key rejects mixed mode flags cleanly', (t) => {
 
 test('own-key localOnly refuses cloud endpoints so web workspaces stay openable', async (t) => {
   const dataDirectory = mkdtempSync(join(tmpdir(), 'bloom-own-key-local-'));
-  t.after(() => rmSync(dataDirectory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+  let workspace;
+  t.after(async () => {
+    await workspace?.harness?.close();
+    workspace?.store?.close();
+    rmSync(dataDirectory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  });
   const loopback = ['127', '0', '0', '1'].join('.');
   const cloudBase = 'https://' + ['bloom-own-key', 'invalid'].join('.') + '/v1';
   const lines = ['localgw', cloudBase, `http://${loopback}/fixture-local/v1`, 'local-model'];
@@ -330,8 +335,7 @@ test('own-key localOnly refuses cloud endpoints so web workspaces stay openable'
     localOnly: true,
   });
   assert.ok(outputs.some((line) => /local endpoints/i.test(line)));
-  const workspace = createWebWorkspace({ dataDirectory, workspace: dataDirectory, demo: false });
-  workspace.store.close();
+  workspace = createWebWorkspace({ dataDirectory, workspace: dataDirectory, demo: false });
 });
 
 test('writeSetupRecords preserves personalization progress on setup.answers.json', (t) => {
