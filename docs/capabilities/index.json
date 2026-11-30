@@ -144,7 +144,8 @@
         "bloom#5",
         "bloom#8",
         "bloom#9",
-        "bloom#21"
+        "bloom#21",
+        "bloom#42"
       ],
       "commits": [],
       "adr": [

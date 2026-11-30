@@ -122,7 +122,7 @@ Bloom's coding sessions (`src/harness.mjs`) currently run only the scripted demo
 
 ## Changes
 
-- `2026-11-30`: Exercise the owner-channel smoke through the launched application, including anonymous denial and a refused second use of the launch link (CAP-04, bloom#21).
+- `2026-11-30`: Exercise the owner-channel smoke through the launched application, including anonymous denial and a refused second use of the launch link (CAP-04, bloom#42).
 - `2026-11-27`: Reconnect a tab that opens a new launch link in place, and keep a late refusal from clearing the new credential (CAP-04, bloom#21).
 - `2026-11-26`: Require a per-launch owner credential on the web API, sign the browser in through a one-time launch link, and record the research exception in ADR 0004 (CAP-04, bloom#21).
 - `2026-11-24`: Use native resolved Git metadata paths on Windows and make the command gate fixture portable (CAP-04, bloom#5).
