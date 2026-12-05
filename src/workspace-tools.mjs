@@ -391,7 +391,8 @@ async function argumentNamesDotGit(root, value) {
   const tail = [];
   for (let probe = resolve(root, value); ; probe = dirname(probe)) {
     let resolved;
-    try { resolved = await realpath(probe); }
+    // Native resolution on Windows expands short aliases such as GIT~1, matching the .git target.
+    try { resolved = await resolveWorkspacePath(probe); }
     catch {
       if (dirname(probe) === probe) return false;
       tail.unshift(basename(probe));

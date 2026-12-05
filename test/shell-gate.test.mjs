@@ -709,8 +709,8 @@ test('coding-loop-reports-git-write-refusal-without-asking', async t => {
     dataDirectory: join(outside, 'data'), workspace: root, provider, runtime: { searchPath: resolvedSearchPath() },
   });
   t.after(async () => {
-    await opened.close();
-    await rm(directory, { recursive: true, force: true });
+    try { await opened.close(); }
+    finally { await rm(directory, removeOptions); }
   });
   const asked = [];
   const { events, ending } = await opened.run('Look at the history.', request => { asked.push(request.toolId); return 'allow_once'; });
