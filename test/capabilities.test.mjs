@@ -14,7 +14,7 @@ function checkToolId(id) {
 
 const root = resolve(import.meta.dirname, '..');
 const capabilityDir = 'docs/capabilities';
-const family = new Set(['docs', 'seed', 'capillary', 'myosotis', 'aestivation', 'drosera', 'trellis', 'bloom']);
+const systems = new Set(['docs', 'seed', 'capillary', 'myosotis', 'aestivation', 'drosera', 'trellis', 'bloom']);
 const statusClaims = new Map([
   ['proposed', ['planned']],
   ['accepted', ['planned', 'specified']],
@@ -24,7 +24,7 @@ const statusClaims = new Map([
 ]);
 const specSections = [
   'Why', 'What it does', 'Contract touchpoints', 'Tool IDs and events', 'Acceptance tests',
-  'Slices', 'Non-goals', 'Family rules and conflicts', 'Open owner decisions', 'Evidence', 'Changes',
+  'Slices', 'Non-goals', 'Shared rules and conflicts', 'Open owner decisions', 'Evidence', 'Changes',
 ];
 
 function localFile(relativePath) {
@@ -74,7 +74,7 @@ test('index-parses-with-known-fields-only', () => {
 });
 
 test('repo-field-matches-package', () => {
-  assert.ok(family.has(index.repo));
+  assert.ok(systems.has(index.repo));
   assert.equal(index.repo, JSON.parse(read('package.json')).name.split('/').at(-1));
 });
 
@@ -95,7 +95,7 @@ test('landed-has-tests-prs-and-commits', () => {
     for (const commit of entry.commits) assert.match(commit, /^[a-f0-9]{40}$/, entry.id);
     for (const pr of entry.prs) {
       const match = /^([a-z]+)#[1-9]\d*$/.exec(pr);
-      assert.ok(match && family.has(match[1]), entry.id);
+      assert.ok(match && systems.has(match[1]), entry.id);
     }
     if (entry.status !== 'landed') continue;
     assert.ok(entry.tests.length && entry.prs.length, entry.id);
@@ -118,7 +118,7 @@ test('lead-paths-exist', () => {
 test('touches-spec-uses-cross-repo-form', () => {
   for (const entry of index.entries.filter(entry => entry.role === 'touches')) {
     const match = new RegExp(`^([a-z]+)/${capabilityDir}/${entry.id}-[a-z0-9-]+\\.md$`).exec(entry.spec);
-    assert.ok(match && family.has(match[1]) && match[1] !== index.repo, entry.id);
+    assert.ok(match && systems.has(match[1]) && match[1] !== index.repo, entry.id);
   }
 });
 
@@ -195,7 +195,7 @@ test('lead-spec-sections-follow-the-template', () => {
   }
 });
 
-test('changelog-follows-the-family-convention', () => {
+test('changelog-follows-the-shared-convention', () => {
   const changelog = read('docs/CHANGELOG.md');
   assert.match(changelog, /^# Changelog\n\nEarlier[^\n]+\n\n## Unreleased(?:\n|$)/);
   const [, afterUnreleased] = changelog.split(/^## Unreleased$/m);

@@ -16,6 +16,7 @@ import { createCodingRuntime } from '../src/coding-loop.mjs';
 import { endpointRedactor } from '../src/endpoint-privacy.mjs';
 import { openCodingSession, copyDemoRepo } from './fixtures/coding-session.mjs';
 import { action } from './fixtures/demo-provider.mjs';
+import { completeSetup } from './helpers/setup-records.mjs';
 
 const marker = 'bloom-cloud-endpoint-marker';
 const keyMarker = 'bloom-cloud-key-marker-value';
@@ -123,6 +124,7 @@ test('cloud-refused-without-flag-and-config', t => {
     providers: { aistudio: { kind: 'chat-completions', baseURL: fakeBase, locality: 'cloud', apiKeyEnv: 'GEMINI_API_KEY' } },
     models: { aliases: [{ alias: 'coder', backendModel: 'gemini-4-hydrogen', workload: 'code' }], default: 'coder' },
   }), { mode: 0o600 });
+  completeSetup(data, { routes: ['api-key'] });
   const sandbox = join(dir.path, 'sandbox');
   makeSandbox(sandbox);
   const env = { ...process.env, GEMINI_API_KEY: keyMarker };
@@ -144,6 +146,7 @@ test('cloud-refused-outside-sandbox', t => {
     providers: { aistudio: { kind: 'chat-completions', baseURL: fakeBase, locality: 'cloud', apiKeyEnv: 'GEMINI_API_KEY' } },
     models: { aliases: [{ alias: 'coder', backendModel: 'gemini-4-hydrogen', workload: 'code' }], default: 'coder' },
   }), { mode: 0o600 });
+  completeSetup(data, { routes: ['api-key'] });
   const workspace = copyDemoRepo(join(dir.path, 'not-sandbox'));
   assert.equal(isBloomSandbox(workspace), false);
   const run = spawnSync(process.execPath, [bin, 'run', '--headless', 'Hello.', '--workspace', workspace,
@@ -238,6 +241,7 @@ test('cloud-refused-for-team-sessions', t => {
     providers: { aistudio: { kind: 'chat-completions', baseURL: fakeBase, locality: 'cloud', apiKeyEnv: 'GEMINI_API_KEY' } },
     models: { aliases: [{ alias: 'coder', backendModel: 'gemini-4-hydrogen', workload: 'code' }], default: 'coder' },
   }), { mode: 0o600 });
+  completeSetup(data, { routes: ['api-key'] });
   const sandbox = join(dir.path, 'sandbox');
   makeSandbox(sandbox);
   let fetches = 0;
@@ -322,6 +326,7 @@ test('doctor-probe-refuses-cloud-without-allow-cloud', t => {
     providers: { aistudio: { kind: 'chat-completions', baseURL: fakeBase, locality: 'cloud', apiKeyEnv: 'GEMINI_API_KEY' } },
     models: { aliases: [{ alias: 'coder', backendModel: 'gemini-4-hydrogen', workload: 'code' }], default: 'coder' },
   }), { mode: 0o600 });
+  completeSetup(data, { routes: ['api-key'] });
   const countFile = join(dir.path, 'fetch-count.txt');
   writeFileSync(countFile, '0');
   const preload = 'data:text/javascript,' + encodeURIComponent(`
@@ -351,6 +356,7 @@ test('headless-cloud-makes-no-requests', t => {
     providers: { aistudio: { kind: 'chat-completions', baseURL: fakeBase, locality: 'cloud', apiKeyEnv: 'GEMINI_API_KEY' } },
     models: { aliases: [{ alias: 'coder', backendModel: 'gemini-4-hydrogen', workload: 'code' }], default: 'coder' },
   }), { mode: 0o600 });
+  completeSetup(data, { routes: ['api-key'] });
   const sandbox = join(dir.path, 'sandbox');
   makeSandbox(sandbox);
   const preload = 'data:text/javascript,' + encodeURIComponent(`
@@ -374,6 +380,7 @@ test('chat-error-body-is-not-echoed', t => {
     providers: { aistudio: { kind: 'chat-completions', baseURL: markerBase, locality: 'cloud', apiKeyEnv: 'GEMINI_API_KEY' } },
     models: { aliases: [{ alias: 'coder', backendModel: 'fixture-backend', workload: 'code' }], default: 'coder' },
   }), { mode: 0o600 });
+  completeSetup(data, { routes: ['api-key'] });
   const sandbox = join(dir.path, 'sandbox');
   makeSandbox(sandbox);
   const countFile = join(dir.path, 'fetch-count.txt');
@@ -420,6 +427,7 @@ test('live-suite-cloud-needs-second-flag', async t => {
     providers: { aistudio: { kind: 'chat-completions', baseURL: fakeBase, locality: 'cloud', apiKeyEnv: 'GEMINI_API_KEY' } },
     models: { aliases: [{ alias: 'coder', backendModel: 'gemini-4-hydrogen', workload: 'code' }], default: 'coder' },
   }), { mode: 0o600 });
+  completeSetup(data, { routes: ['api-key'] });
   let fetches = 0;
   const previous = globalThis.fetch;
   globalThis.fetch = async () => { fetches += 1; throw new Error('no network'); };

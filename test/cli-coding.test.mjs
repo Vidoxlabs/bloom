@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { copyDemoRepo } from './fixtures/coding-session.mjs';
+import { completeSetup } from './helpers/setup-records.mjs';
 import { action } from './fixtures/demo-provider.mjs';
 
 const bin = fileURLToPath(new URL('../bin/bloom.mjs', import.meta.url));
@@ -36,7 +37,7 @@ function streamingFetch(replies) {
   `);
 }
 
-function setup(t) {
+function setup(t, { level } = {}) {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-cli-coding-')));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const data = join(directory, 'data');
@@ -47,11 +48,12 @@ function setup(t) {
     providers: { lab: { kind: 'chat-completions', baseURL: base, locality: 'local' } },
     models: { aliases: [{ alias: 'fixture', backendModel: 'fixture-backend', workload: 'code' }], default: 'fixture' },
   }), { mode: 0o600 });
+  completeSetup(data, { level });
   return { data, workspace };
 }
 
 test('cli-run-workspace-uses-coding-loop-and-never-writes', async t => {
-  const { data, workspace } = setup(t);
+  const { data, workspace } = setup(t, { level: 1 });
   const replies = [
     action('workspace.file.read', { path: 'src/range.mjs' }, 'Reading the source.'),
     action('workspace.file.write', { path: 'NOTES.md', content: 'x\n' }),
@@ -64,15 +66,22 @@ test('cli-run-workspace-uses-coding-loop-and-never-writes', async t => {
   assert.equal(result.type, 'run.result', run.stderr);
   assert.equal(result.status, 'finished');
   assert.equal(result.calls, 3);
-  const rows = events.filter(event => event.type === 'tool.updated').map(event => [event.data.toolId, event.data.status]);
-  assert.deepEqual(rows, [['workspace.file.read', 'completed'], ['workspace.file.write', 'refused'], ['run.answer.create', 'completed']]);
+  assert.equal(events.some(event => event.type === 'permission.requested'), false);
+  const rows = events.filter(event => event.type === 'tool.updated')
+    .map(event => [event.data.toolId, event.data.status, event.data.approval]);
+  assert.deepEqual(rows, [
+    ['workspace.file.read', 'completed', 'headless-allow-read'],
+    ['workspace.file.write', 'refused', 'headless'],
+    ['run.answer.create', 'completed', 'headless-allow-read'],
+  ]);
   assert.equal(existsSync(join(workspace, 'NOTES.md')), false);
   assert.ok(!run.stdout.toLowerCase().includes(marker));
   assert.ok(!run.stderr.toLowerCase().includes(marker));
   assert.doesNotMatch(run.stdout, new RegExp(workspace.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   const last = join(data, 'last.txt');
   const again = spawnSync(process.execPath, ['--import', streamingFetch([action('run.answer.create', { text: 'Final words.' })]), bin, 'run',
-    '--headless', 'Finish.', '--workspace', workspace, '--output-last-message', last, '--data-dir', data], { encoding: 'utf8', timeout: 20_000 });
+    '--headless', 'Finish.', '--workspace', workspace, '--approve-policy', 'allow-read', '--output-last-message', last,
+    '--data-dir', data], { encoding: 'utf8', timeout: 20_000 });
   assert.equal(again.status, 0, again.stderr);
   assert.equal(readFileSync(last, 'utf8'), 'Final words.');
 });

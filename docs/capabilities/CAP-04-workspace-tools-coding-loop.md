@@ -84,7 +84,7 @@ Bloom's coding sessions (`src/harness.mjs`) currently run only the scripted demo
 - The approval modal and resume (`CAP-06.4`) or trace HTML export (`CAP-10`).
 - An operating-system sandbox or network block for commands.
 
-## Family rules and conflicts
+## Shared rules and conflicts
 
 - Tool faces and recipe definitions belong in `drosera` (`CAP-04.1`); execution and workspace I/O belong in `bloom` (`CAP-04.2`, `CAP-04.3`).
 - Every tool ID conforms to `seed` grammar and every provider call runs behind `src/provider.mjs`.
@@ -93,7 +93,7 @@ Bloom's coding sessions (`src/harness.mjs`) currently run only the scripted demo
 ## Open owner decisions
 
 - `D12` Decided 2026-11-24 in drosera#4: Approve the workspace update, shell, and finish tool IDs? Owner's answer, relayed from the Codex session (not yet confirmed in the owner's own typed words): "Continue with work and assume D12 is approved".
-- `D15` Decided 2026-11-24 in bloom#4: Adopt pinned family peers as their slices need them? Owner's answer, relayed from the Codex session (not yet confirmed in the owner's own typed words): "Assume D15 approval and continue working on CAP-04.2".
+- `D15` Decided 2026-11-24 in bloom#4: Adopt pinned peer systems as their slices need them? Owner's answer, relayed from the Codex session (not yet confirmed in the owner's own typed words): "Assume D15 approval and continue working on CAP-04.2".
 - `D16` Decided 2026-11-24 in bloom#5: Action format: each model reply holds exactly one fenced json block `{ "tool": "<tool id>", "args": { } }`, parsed strictly with one repair turn, then malformed, and nothing malformed runs? Owner's answer, relayed from the Codex session (not yet confirmed in the owner's own typed words): "Assume recommended and continue".
 - `D17` Decided 2026-11-24 in bloom#5: Command allowlist: exactly `node`, `npm` and `git`? Owner's answer, relayed from the Codex session (not yet confirmed in the owner's own typed words): "Assume recommended and continue".
 - `D18` Decided 2026-11-24 in bloom#5: Approvals: write tools always ask, "Allow for session" binds the tool ID plus an arguments digest, and is never offered for `workspace.shell.execute`? Owner's answer, relayed from the Codex session (not yet confirmed in the owner's own typed words): "Assume recommended and continue".
@@ -120,6 +120,7 @@ Bloom's coding sessions (`src/harness.mjs`) currently run only the scripted demo
 
 ## Changes
 
+- `2026-11-29`: Wait for timed-out workspace shell children to exit before resolving so Windows test cleanup does not race on `EBUSY`, and add `--test-timeout=60000` to `npm test` (CAP-04, bloom#32).
 - `2026-11-24`: Use native resolved Git metadata paths on Windows and make the command gate fixture portable (CAP-04, bloom#5).
 
 - `2026-11-24`: Harden the command gate (distinct refusal reasons, linked-folder containment, `.git` write refusal, git config overrides, npm network flags, attached short options, `node --run`, allow-only approvals) and record the typed D19 answer (CAP-04, bloom#5).

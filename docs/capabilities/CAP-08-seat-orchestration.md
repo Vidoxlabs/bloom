@@ -67,7 +67,7 @@ None. This capability introduces no tool IDs.
 - Allowing any seat to expand `allowedTools` beyond the objective's admitted set.
 - Defining the plan review state machine or owner plan-gate records (`CAP-07` in `aestivation`).
 
-## Family rules and conflicts
+## Shared rules and conflicts
 
 - Stored seat rows (`src/seats.mjs` and `members` rows), events, tool IDs, and model prompts carry only the five closed role IDs (`chair`, `framing`, `risk`, `coherence`, `sequencing`); display labels come from the design canon and are read **only by renderers** (pending `D12`).
 - Pre-run validation delegates to `seed`'s `checkRegistryDocuments` and `parseToolId` rather than duplicating registry validation in Bloom.

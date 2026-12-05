@@ -5,10 +5,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 
 import { workspaceToolPack } from '@vidoxlabs/drosera';
-import { validateValue } from '@vidoxlabs/seed';
+import { decide as decidePolicy, validateValue } from '@vidoxlabs/seed';
 import { BloomError } from './errors.mjs';
 import { adoptProvider } from './provider.mjs';
 import { createWorkspaceTools, workspaceCommandAccess } from './workspace-tools.mjs';
+import { actionClassFor, AUTO_LEVEL, settingLine } from './setup/action-class.mjs';
 
 const FINISH = 'run.answer.create';
 const SHELL = 'workspace.shell.execute';
@@ -35,8 +36,14 @@ function describeSchema(schema) {
   }).join(', ');
 }
 
-function systemPrompt(faces, headless) {
+function systemPrompt(faces, headless, policy) {
   const tools = faces.map(face => `- ${face.id} (${face.effect}): ${face.summary} Args: { ${describeSchema(face.inputSchema)} }`);
+  const level = policy && typeof policy === 'object' ? policy.level : null;
+  const rule = headless
+    ? (level && level >= 3
+        ? `This run is headless: reversible steps your level ${level} allows will run; commands and anything that would ask are refused.`
+        : 'This run is headless: writes and commands are refused.')
+    : 'The owner set an autonomy level for this agent. Actions it allows run on their own; anything else shows an approval card first. If a call is denied, choose another approach.';
   return [
     'You are a coding agent working inside one workspace folder. You act only through tools.',
     'Each reply holds a short note to the owner, then exactly one fenced json block naming one tool call:',
@@ -46,9 +53,7 @@ function systemPrompt(faces, headless) {
     'Rules:',
     '- Use paths relative to the workspace. Never use absolute paths or "..".',
     '- workspace.shell.execute runs only node, npm, or git (status, diff, log, add, commit), with args as a list.',
-    headless
-      ? '- This run is read-only. Writes and commands are refused.'
-      : '- The owner approves every write and every command. If a call is denied, choose another approach.',
+    `- ${rule}`,
     `- When the task is done, call ${FINISH} with a short summary. That ends the run.`,
     'Tools:',
     ...tools,
@@ -159,6 +164,15 @@ function buildPrompt(task, earlier, steps, budget) {
     .filter(Boolean).join('\n\n') + closing;
 }
 
+// The context a standing rule matches against: the exact tool and, for a command, the
+// command name, for a file, its path. One exact action and one exact scope, nothing fuzzy.
+function ruleContext(toolId, args) {
+  if (toolId === SHELL) return { action: toolId, scope: String(args.command ?? '') };
+  if (toolId === 'workspace.text.search') return { action: toolId, scope: String(args.query ?? '') };
+  if (typeof args?.path === 'string') return { action: toolId, scope: args.path };
+  return { action: toolId, scope: '.' };
+}
+
 export function createCodingRuntime({
   provider,
   headless = false,
@@ -173,11 +187,16 @@ export function createCodingRuntime({
   clock = () => performance.now(),
   newId = randomUUID,
   label = 'Coding loop',
+  policy = null,
+  onAllowClass = null,
+  workspaceOpened = false,
+  headlessApprove = 'deny',
 } = {}) {
   let adopted = adoptProvider(provider);
   const admitted = new Set(allowedTools);
   const faces = workspaceToolPack.faces.filter(face => admitted.has(face.id));
-  const system = systemPrompt(faces, headless);
+  const readPolicy = typeof policy === 'function' ? policy : () => policy;
+  const system = systemPrompt(faces, headless, readPolicy());
   const config = Object.freeze(codingConfig(profile));
   const budget = config.promptChars;
   const streaming = config.streaming;
@@ -263,17 +282,40 @@ export function createCodingRuntime({
       const finishRow = (status, details = {}) => hooks.emit('tool.updated', { ...row, status, ...details });
       const toolStarted = clock();
       let approval = 'none';
-      // Cloud mode asks before every tool, including reads, because results leave the machine.
-      const needsApproval = cloud || face.effect !== 'read';
+      // The person's autonomy policy decides every action. Cloud mode still asks before
+      // every tool, including reads, because the results leave the machine.
+      const readPolicy = typeof policy === 'function' ? policy : () => policy;
+      const currentPolicy = readPolicy() ?? null;
+      const actionClass = actionClassFor(face);
+      const starter = currentPolicy?.origin === 'starter';
+      const context = ruleContext(toolId, args);
+      const decision = starter && toolId === FINISH ? { decision: 'auto' }
+        : decidePolicy(currentPolicy, actionClass, { ...context, insideOpenedFolder: workspaceOpened });
+      const level = currentPolicy?.level;
+      const overridden = currentPolicy?.overrides?.[actionClass];
+      // A session with no usable policy is denied every non-read by seed's decide; the
+      // runtime refuses those calls instead of running them ungated.
+      if (decision.decision === 'deny') {
+        finishRow('refused', { durationMs: elapsed(toolStarted), approval: 'none', reason: decision.reason });
+        steps.push({ reply, observation: `${DENIED}: ${decision.reason}. No autonomy policy governs this session, so nothing ran.` });
+        repairs = 0;
+        continue;
+      }
+      const policyAsk = decision.decision === 'ask';
+      const needsApproval = cloud || policyAsk;
 
-      if (needsApproval) {
-        if (headless) {
+      if (needsApproval && headless) {
+        // This flag grants reads that would ask and refuses everything else that would ask.
+        if (actionClass === 'read' && headlessApprove === 'allow-read') {
+          approval = 'headless-allow-read';
+        } else {
           finishRow('refused', { durationMs: elapsed(toolStarted), approval: 'headless' });
-          steps.push({ reply, observation: `${DENIED}: this run is headless and cannot write or run commands.` });
+          steps.push({ reply, observation: `${DENIED}: this run is headless, and your autonomy setting asks before ${actionClass === 'read' ? 'reads' : actionClass === 'write' ? 'writes' : 'commands'}. Nothing ran.` });
           repairs = 0;
           continue;
         }
-        if (toolId === SHELL) {
+      } else if (needsApproval) {
+        if (toolId === SHELL && !starter) {
           try {
             await tools.checkCommand(args);
           } catch (error) {
@@ -288,18 +330,37 @@ export function createCodingRuntime({
         if (toolId !== SHELL && !cloud && memory.allowances.has(digest)) {
           approval = 'session';
         } else {
+          // "Always allow for this kind" writes a per-class override and names the new
+          // level first; the credential class never offers it, because it asks at every level.
+          const autoLevel = AUTO_LEVEL[actionClass];
+          const alwaysLabel = !starter && autoLevel && actionClass !== 'credential'
+            ? `Always allow for this kind (${actionClass === 'external' || actionClass === 'spend'
+                ? 'then level 5 rules: a standing rule or a set budget; without one it still asks'
+                : `then ${autoLevel === 2 ? 'reads' : 'writes'} run at level ${autoLevel}`}; Change: settings.autonomy.overrides)`
+            : null;
           const options = [
             { id: 'allow-once', kind: 'allow_once', label: 'Allow once' },
-            ...(toolId !== SHELL && !cloud ? [{ id: 'allow-session', kind: 'allow_session', label: 'Allow this exact call for the session' }] : []),
+            ...(alwaysLabel && !cloud ? [{ id: 'allow-class', kind: 'allow_class', label: alwaysLabel }] : []),
+            ...(toolId !== SHELL && !cloud && !starter ? [{ id: 'allow-session', kind: 'allow_session', label: 'Allow this exact call for the session' }] : []),
             { id: 'reject', kind: 'reject_once', label: 'Reject' },
           ];
+          const setting = starter
+            ? 'Starter safety asks before writes and commands. Change: settings.autonomy.level'
+            : level === undefined
+            ? 'No autonomy policy was found for this session; it asks before everything. Change: settings.autonomy.level'
+            : settingLine({ level: overridden ?? level, override: overridden === undefined ? undefined : actionClass });
           const choice = await hooks.permission({
             title: `${toolId}  ${row.summary}`, kind: face.effect, effect: face.effect, toolId,
-            summary: row.summary, detail: approvalDetail(toolId, args), options,
+            summary: row.summary, detail: setting + '\n' + approvalDetail(toolId, args), options,
+            actionClass, decision: decision.decision,
             ...(toolId === SHELL ? { command: args.command, args: [...(args.args ?? [])] } : {}),
           });
           if (signal.aborted || choice === null) return { stopReason: 'cancelled' };
-          if (choice !== 'allow-once' && choice !== 'allow-session') {
+          if (choice === 'allow-class' && onAllowClass) {
+            const updated = onAllowClass(actionClass);
+            if (updated) hooks.emit('policy.updated', { actionClass, level: updated.level, overrides: updated.overrides });
+          }
+          if (choice !== 'allow-once' && choice !== 'allow-session' && choice !== 'allow-class') {
             finishRow('denied', { durationMs: elapsed(toolStarted), approval: 'denied' });
             steps.push({ reply, observation: DENIED });
             repairs = 0;
@@ -308,6 +369,13 @@ export function createCodingRuntime({
           approval = choice === 'allow-session' ? 'session-granted' : 'once';
           if (choice === 'allow-session') memory.allowances.add(digest);
         }
+      }
+
+      if (starter && ['external', 'spend', 'credential'].includes(actionClass)) {
+        finishRow('refused', { durationMs: elapsed(toolStarted), approval, reason: 'STARTER_ACTION_UNAVAILABLE' });
+        steps.push({ reply, observation: 'refused: this action is unavailable under Starter safety. Nothing ran.' });
+        repairs = 0;
+        continue;
       }
 
       let result;

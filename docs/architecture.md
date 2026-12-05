@@ -19,12 +19,12 @@ Bloom implements the shared-computer idea locally. Every team can discover ordin
 | VI (Virtual Intelligence) | The head holds a name and charter. The planner assigns work by name to saved personas or current team members. Bloom drops unknown names and stops when no assignment matches. Recruiting a persona copies its saved jurisdiction, voice, stage and optional model onto the team. The scripted demo supplies its own example profiles. |
 | OAI (Open AI Instance) | A provider-backed generation fulfills a role. The same profile can run on another configured model, and a persona with a preferred model runs on it. Each dispatch owns its input and reports its usage independently. |
 | LA (Logical Agent) | The head can assign the verify stage to a named deterministic worker. It re-reads the admitted files and verifies their hashes without spending a model call. |
-| Memorix | Memory keeps the Memorix distinctions apart. Owner-confirmed notes are either rules, which always apply, or facts, recalled only when they match the task. A note belongs to one team or is shared with every team on the installation. Agent suggestions stay unconfirmed and are never recalled until the owner keeps them. Correct supersedes a note; Correct and Forget both move the epoch of every team that could use the note, so derived files and pending suggestions are withdrawn. Recall ranks notes with a portable reading of Memorix floatation (`synaptic.score.v1`): lexical relevance in place of vector similarity (0.45), provenance (0.15), confidence (0.08), logarithmic use mass (0.07), a 30-day freshness half-life (0.05) and usefulness (0.05, +0.08 per approved review). A near-duplicate filter applies, with at most eight notes and 2,000 characters per call. Each call records which notes it received. Reading evidence or posting a message creates no durable note. |
-| Tri-Cluster | Three logical roles run locally. SQLite holds authoritative records and provenance edges. A bounded in-process TTL cache serves the hot note set, and ranking runs per call. File-to-file edges connect inputs with resulting artifacts. There is no external graph or cache daemon to install. |
-| ARKSRRA | The head proposes an ordered plan. A deterministic rule validates the response and the stage order. A reviewer records approve or revise. A revision verdict stops automatic assembly. These are the admission and review behaviors implemented in this edition. |
-| CRS | An append-only event history records roles, calls, review decisions and artifact references for inspection. The team receives bounded group posts and selected artifacts. Ambient development telemetry is outside the model’s context. |
+| Memory recall | Memory keeps the recall distinctions apart. Owner-confirmed notes are either rules, which always apply, or facts, recalled only when they match the task. A note belongs to one team or is shared with every team on the installation. Agent suggestions stay unconfirmed and are never recalled until the owner keeps them. Correct supersedes a note; Correct and Forget both move the epoch of every team that could use the note, so derived files and pending suggestions are withdrawn. Recall ranks notes with a portable floatation reading (`synaptic.score.v1`): lexical relevance in place of vector similarity (0.45), provenance (0.15), confidence (0.08), logarithmic use mass (0.07), a 30-day freshness half-life (0.05) and usefulness (0.05, +0.08 per approved review). A near-duplicate filter applies, with at most eight notes and 2,000 characters per call. Each call records which notes it received. Reading evidence or posting a message creates no durable note. |
+| Local roles | Three logical roles run locally. SQLite holds authoritative records and provenance edges. A bounded in-process TTL cache serves the hot note set, and ranking runs per call. File-to-file edges connect inputs with resulting artifacts. There is no external graph or cache daemon to install. |
+| Ordered plan and review | The head proposes an ordered plan. A deterministic rule validates the response and the stage order. A reviewer records approve or revise. A revision verdict stops automatic assembly. These are the admission and review behaviors implemented in this edition. |
+| Event history | An append-only event history records roles, calls, review decisions and artifact references for inspection. The team receives bounded group posts and selected artifacts. Ambient development telemetry is outside the model’s context. |
 
-These are portable implementations of selected Vidoxlabs behaviors. Full semantic ranking, multi-store replication and the historical seven-stage ARKSRRA transport are outside this release. The private ViWeb harness blueprint informed the scoped handoffs, per-run budgets, deletion boundaries and visible tool activity. Public background is available in the [Memorix](https://vidoxlabs.dev/research/library/memorix), [Tri-Cluster](https://vidoxlabs.dev/research/library/tri-cluster) and [ARKSRRA](https://vidoxlabs.dev/research/library/arksrra) articles.
+These are portable implementations of selected Vidoxlabs behaviors. Full semantic ranking, multi-store replication and the historical seven-stage transport are outside this release. Public background on each behavior is available in the corresponding system's own public documentation.
 
 ## Teams talk to each other
 
@@ -85,13 +85,13 @@ call that runs resets it. A second failure stops the turn as `malformed`, and
 nothing malformed runs. A reply the model did not finish (`complete: false`)
 counts as malformed. `run.answer.create` ends the turn with `turn.finished`.
 
-Read tools run without a prompt. `workspace.file.write`, `workspace.file.update`
-and `workspace.shell.execute` raise `permission.requested` first, showing the
-full content, the edit, or the command with every argument verbatim. A
-rejection never executes, and the model is told "denied by owner". "Allow this
-exact call for the session" binds the tool ID plus a SHA-256 digest of the
-arguments, and is never offered for `workspace.shell.execute`. A headless run
-refuses every write and command without asking.
+The saved autonomy policy determines which tools need approval. An interactive
+request raises `permission.requested` and shows the full content, the edit, or the
+command with every argument verbatim. A rejection never executes, and the model is
+told "denied by owner". "Allow this exact call for the session" binds the tool ID plus
+a SHA-256 digest of the arguments. That option is unavailable for shell commands.
+A headless run refuses actions that require approval, except that `--approve-policy
+allow-read` admits eligible reads directly and records `headless-allow-read` in the trace.
 
 The client streams when it passes a delta callback: `stream: true`, with the
 server-sent events read into `assistant.delta` as they arrive. A reply is
@@ -234,7 +234,7 @@ The project includes the numerical and typographic properties it consumes. A mai
 npm run design:sync -- ../videsign/dist/tokens.css --check
 ```
 
-Omit `--check` to update the used properties. A fresh Bloom checkout runs from the included snapshot. The upstream design handbook, source layouts, character artwork, brand marks and private blueprint are separate works.
+Omit `--check` to update the used properties. A fresh Bloom checkout runs from the included snapshot. The upstream design handbook, source layouts, character artwork and brand marks are separate works.
 
 ## Verification
 
@@ -242,6 +242,7 @@ The portable suite exercises the budgets, group handoffs, review hold, restart, 
 
 ## Changes
 
+- 2026-11-29: Record headless read grants directly in the trace (CAP-22, follow-up to bloom#24).
 - 2026-11-24: Run the deterministic coding smoke dataset with `bloom eval --smoke`, which emits case and report events and makes no network call (CAP-14, bloom#16).
 - 2026-11-24: Compare resolved Git metadata paths on Windows and verify the Git command fixture with portable repository configuration (CAP-04, bloom#5).
 

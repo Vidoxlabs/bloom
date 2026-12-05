@@ -5,6 +5,129 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { startDemo } from './network.mjs';
 
+test('first-run choices recover from a rejected answer and reload', async t => {
+  const host = await startDemo(t, { demo: false });
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(host);
+  await page.getByRole('button', { name: 'Advanced setup', exact: true }).click({ timeout: 3000 });
+  const begin = page.getByRole('button', { name: /Begin setup/ }).first();
+  await begin.click({ timeout: 3000 });
+  const localModel = page.getByRole('button', { name: /Use a model on this machine/ });
+  await localModel.waitFor({ timeout: 3000 });
+  const answer = page.getByLabel('Your answer');
+  await answer.fill('99');
+  await answer.press('Enter');
+  await page.getByText('Enter the numbers of your choices, separated by spaces.').waitFor({ timeout: 3000 });
+  assert.equal(await localModel.isEnabled(), true);
+  assert.equal(await begin.isEnabled(), false);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Advanced setup', exact: true }).click({ timeout: 3000 });
+  await localModel.waitFor({ timeout: 3000 });
+  assert.equal(await localModel.isEnabled(), true);
+  assert.equal(await begin.isEnabled(), false);
+});
+
+test('first-run reload resumes model configuration after the last answer', async t => {
+  const host = await startDemo(t, { demo: false });
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(host);
+  await page.getByRole('button', { name: 'Advanced setup', exact: true }).click({ timeout: 3000 });
+  const answer = page.getByLabel('Your answer');
+  const lines = ['1', '3', '1', '5', '2', '', '4', 'Scout', 'Curious', 'Summarize', '1'];
+  for (const line of lines) {
+    await answer.fill(line, { timeout: 3000 });
+    await Promise.all([
+      page.waitForResponse((response) => new URL(response.url()).pathname === '/api/setup/answer', { timeout: 3000 }),
+      answer.press('Enter'),
+    ]);
+  }
+  const route = page.getByRole('heading', { name: 'A model on this machine' });
+  await route.waitFor({ timeout: 3000 });
+  await page.reload();
+  await page.getByRole('button', { name: 'Resume advanced setup', exact: true }).click({ timeout: 3000 });
+  await route.waitFor({ timeout: 3000 });
+  assert.equal(await answer.isHidden(), true);
+});
+
+test('Guide is the first screen and a keyboard turn is replayed after reload', async t => {
+  const host = await startDemo(t, { demo: false });
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(host);
+  await page.getByRole('heading', { name: 'Guide', exact: true }).waitFor({ timeout: 5000 });
+  assert.equal(await page.getByText(/^Welcome. I’m Guide/).count(), 1);
+  await page.getByRole('button', { name: 'Connect a model' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /Begin setup/ }).count(), 0);
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  await page.waitForFunction(() => !document.getElementById('send').disabled, { timeout: 5000 });
+  const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
+  await prompt.focus();
+  await page.keyboard.type('How do I connect a model?');
+  await page.keyboard.press('Enter');
+  await page.getByRole('log', { name: 'Chat history' }).getByText(/This is a scripted demo/).waitFor({ timeout: 5000 });
+  await page.reload();
+  await page.getByRole('log', { name: 'Chat history' }).getByText(/This is a scripted demo/).waitFor({ timeout: 5000 });
+  assert.equal(await page.getByText(/^Welcome. I’m Guide/).count(), 0);
+  assert.equal(await send.count(), 1);
+  assert.deepEqual(errors, []);
+});
+
+test('advanced setup shows load errors visibly and activates a finished route on Back', async t => {
+  const host = await startDemo(t, { demo: false });
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(host);
+  await page.route('**/api/setup', route => route.fulfill({
+    status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Setup store unavailable' }),
+  }), { times: 1 });
+  await page.getByRole('button', { name: 'Advanced setup', exact: true }).click({ timeout: 3000 });
+  const setupError = page.locator('#first-run-error');
+  await setupError.waitFor({ state: 'visible', timeout: 3000 });
+  assert.equal(await setupError.innerText(), 'Setup store unavailable');
+  await page.getByRole('button', { name: 'Back to workspace', exact: true }).click({ timeout: 3000 });
+
+  await page.getByRole('button', { name: 'Advanced setup', exact: true }).click({ timeout: 3000 });
+  let answerPosts = 0;
+  page.on('request', req => {
+    if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/setup/answer') answerPosts += 1;
+  });
+  const answer = page.getByLabel('Your answer');
+  for (const line of ['1', '3', '1', '5', '2', '', '4', 'Scout', 'Curious', 'Summarize', '1']) {
+    await answer.fill(line, { timeout: 3000 });
+    await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === '/api/setup/answer', { timeout: 3000 }),
+      answer.press('Enter'),
+    ]);
+  }
+  assert.equal(answerPosts, 11);
+  await page.getByRole('heading', { name: 'A model on this machine' }).waitFor({ timeout: 3000 });
+  const loopback = ['127', '0', '0', '1'].join('.');
+  await page.locator('#first-run-endpoint').fill('http://' + loopback + '/v1');
+  await page.locator('#first-run-model').fill('fixture-local');
+  await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/setup/route', { timeout: 3000 }),
+    page.getByRole('button', { name: 'Save the route', exact: true }).click({ timeout: 3000 }),
+  ]);
+  await page.getByText('Setup is finished.').waitFor({ timeout: 3000 });
+  await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/info', { timeout: 3000 }),
+    page.getByRole('button', { name: 'Back to workspace', exact: true }).click({ timeout: 3000 }),
+  ]);
+  await page.locator('#guide-model-panel').waitFor({ state: 'hidden', timeout: 3000 });
+  assert.equal(await page.locator('#advanced-setup').isHidden(), true);
+  assert.notEqual(await page.locator('#runtime').innerText(), 'Scripted demo');
+  assert.equal(await page.locator('#kind option[value="direct"]').count(), 1);
+});
+
 test('a person can brief a team, open its reviewed file and return on a phone', async t => {
   const host = await startDemo(t);
   const browser = await chromium.launch();
@@ -26,6 +149,7 @@ test('a person can brief a team, open its reviewed file and return on a phone', 
   await page.getByLabel('Head agent name',{exact:true}).fill('Desk lead');
   await page.getByRole('button',{name:'Create team',exact:true}).click();
   assert.equal(await page.locator('#session-path').isHidden(),true);
+  await page.locator('summary', {hasText: /^Files$/}).click();
   await page.getByRole('heading',{name:'Shared desktop',exact:true}).waitFor();
   await page.getByText('Files every agent on this computer can open and reuse.').waitFor();
   assert.match(await page.locator('#members summary').first().innerText(),/^Desk lead · Head agent$/);
@@ -44,6 +168,7 @@ test('a person can brief a team, open its reviewed file and return on a phone', 
   assert.equal(await page.locator('#reader-body').innerText(),'Four samples were collected.');
   await page.getByRole('button',{name:'Close',exact:true}).last().click();
   await page.reload();
+  await page.locator('summary', {hasText: /^Files$/}).click();
   await page.getByRole('button',{name:'Open Assembler · Reviewed guide',exact:true}).waitFor();
   assert.match(await page.locator('#usage summary').innerText(), /4\/6 model calls · tokens unreported/);
   assert.equal(await page.locator('#usage-heading').isVisible(),true);
@@ -52,6 +177,7 @@ test('a person can brief a team, open its reviewed file and return on a phone', 
   for (const width of [1440,390]) {
     await page.setViewportSize({width,height:900});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),true);
+    if (width === 390) await page.getByRole('button', { name: 'Menu' }).click();
     const actionLines = await page.locator('#files .text-button').evaluateAll(buttons => buttons.map(button => {
       const label = document.createRange();
       label.selectNodeContents(button);
@@ -67,8 +193,8 @@ test('a person can brief a team, open its reviewed file and return on a phone', 
       const button = getComputedStyle(document.querySelector('#send'));
       const hint = getComputedStyle(document.querySelector('.hint'));
       const rail = getComputedStyle(document.querySelector('.activity'));
-      return [(luminance(button.color)+.05)/(luminance(button.backgroundColor)+.05),
-        (luminance(hint.color)+.05)/(luminance(rail.backgroundColor)+.05), root.fontFamily.startsWith('Geist')];
+      const ratio = (a, b) => (Math.max(luminance(a), luminance(b))+.05)/(Math.min(luminance(a), luminance(b))+.05);
+      return [ratio(button.color, button.backgroundColor), ratio(hint.color, rail.backgroundColor), root.fontFamily.startsWith('Geist')];
     });
     assert.ok(contrast[0] >= 4.5 && contrast[1] >= 4.5 && contrast[2]);
     if (process.env.BLOOM_UI_EVIDENCE) {
@@ -94,9 +220,10 @@ test('a person can brief a team, open its reviewed file and return on a phone', 
   await page.getByRole('button',{name:'Close',exact:true}).last().click();
 
   // Persona library: save a specialist once, and any head agent can recruit it.
-  const library = page.getByRole('region',{name:'Personas'});
+  const library = page.locator('details.personas');
+  await library.locator('summary').click();
   await library.getByText('Saved specialists any head agent can recruit by name.').waitFor();
-  await library.getByRole('button',{name:'+ New',exact:true}).click();
+  await library.getByRole('button',{name:'New persona',exact:true}).click();
   const personaForm = page.locator('#persona-dialog[open]');
   await personaForm.getByRole('heading',{name:'New persona',exact:true}).waitFor();
   assert.equal(await personaForm.getByLabel('Model',{exact:true}).evaluate(field => document.getElementById(field.getAttribute('aria-describedby')).textContent),"Leave blank to use the team's model.");
@@ -181,4 +308,130 @@ test('a person can brief a team, open its reviewed file and return on a phone', 
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),true);
   }
   assert.deepEqual(errors,[]);
+});
+
+test('Guide personalizes an assistant in chat, picks autonomy explicitly, and hands off own-key setup', async t => {
+  const host = await startDemo(t, { demo: false });
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+
+  const postPersonalization = () => page.waitForResponse(
+    response => new URL(response.url()).pathname === '/api/personalization' && response.request().method() === 'POST',
+    { timeout: 3000 },
+  );
+
+  await page.goto(host);
+  await page.locator('#autonomy-chip').filter({ hasText: 'Starter safety · Level 2' }).waitFor({ timeout: 3000 });
+  await Promise.all([postPersonalization(), page.getByRole('button', { name: 'Skip for now', exact: true }).click({ timeout: 3000 })]);
+  await Promise.all([postPersonalization(), page.getByRole('button', { name: 'Resume personalization', exact: true }).click({ timeout: 3000 })]);
+
+  await page.locator('#guide-personalization-panel input[type="text"]').fill('Kai');
+  await Promise.all([postPersonalization(), page.locator('#guide-personalization-panel button[type="submit"]').click({ timeout: 3000 })]);
+  await Promise.all([postPersonalization(), page.getByRole('button', { name: 'Pause for later', exact: true }).click({ timeout: 3000 })]);
+  await page.getByText('Personalization is paused at your saved step.').waitFor({ timeout: 3000 });
+
+  await page.reload();
+  await Promise.all([postPersonalization(), page.getByRole('button', { name: 'Resume personalization', exact: true }).click({ timeout: 3000 })]);
+  await page.locator('#guide-personalization-panel input[type="text"]').fill('Organize project notes');
+  await Promise.all([postPersonalization(), page.locator('#guide-personalization-panel button[type="submit"]').click({ timeout: 3000 })]);
+
+  await Promise.all([postPersonalization(), page.locator('#guide-personalization-panel .personalization-choices button', { hasText: /API key/i }).click({ timeout: 3000 })]);
+  await page.locator('#guide-personalization-panel code', { hasText: 'bloom setup --own-key' }).waitFor({ timeout: 3000 });
+  assert.equal(await page.locator('input[type="password"]').count(), 0);
+  await Promise.all([postPersonalization(), page.locator('#guide-personalization-panel .personalization-choices button').first().click({ timeout: 3000 })]);
+
+  await page.locator('#autonomy-chip').click({ timeout: 3000 });
+  await page.locator('#workspace-settings button').first().waitFor({ timeout: 3000 });
+  assert.equal(await page.locator('#workspace-settings button[aria-pressed="true"]').count(), 0);
+  await Promise.all([postPersonalization(), page.locator('#workspace-settings button', { hasText: /^3\. Check in/ }).click({ timeout: 3000 })]);
+  await page.locator('#autonomy-chip').filter({ hasText: 'Check in · Level 3' }).waitFor({ timeout: 3000 });
+
+  for (let step = 0; step < 8; step++) {
+    const finish = page.locator('#guide-personalization-panel .personalization-choices button', { hasText: 'Finish with a simple view' });
+    if (await finish.count()) {
+      await Promise.all([postPersonalization(), finish.click({ timeout: 3000 })]);
+      break;
+    }
+    await Promise.all([postPersonalization(), page.getByRole('button', { name: 'Skip this question', exact: true }).click({ timeout: 3000 })]);
+  }
+
+  await page.locator('#session-title').filter({ hasText: 'Kai' }).waitFor({ timeout: 3000 });
+  assert.equal(await page.locator('#guide-model-panel').isVisible(), true);
+  await page.getByLabel('Message').fill('Hi Kai');
+  await page.getByRole('button', { name: 'Send', exact: true }).click({ timeout: 3000 });
+  await page.locator('.message.is-assistant header').filter({ hasText: 'Kai' }).waitFor({ timeout: 3000 });
+  assert.deepEqual(errors, []);
+});
+
+test('keyboard controls, theme contrast and approval decisions work in the workspace', async t => {
+  const host = await startDemo(t);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ colorScheme: 'dark', reducedMotion: 'reduce', viewport: { width: 390, height: 880 } });
+  await page.goto(host);
+  const navigation = page.getByRole('complementary', { name: 'Workspace navigation' });
+  const menu = page.getByRole('button', { name: 'Menu' });
+  assert.equal(await navigation.isHidden(), true);
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Skip to chat');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'workspace-chat');
+  assert.equal(await page.locator('#workspace-chat').evaluate(element => getComputedStyle(element).outlineStyle), 'solid');
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await menu.getAttribute('aria-expanded'), 'true');
+  await navigation.getByRole('button', { name: 'New workspace' }).focus();
+  await page.keyboard.press('Escape');
+  assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'navigation-toggle');
+
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await page.getByRole('button', { name: 'Create a coding session' }).click();
+  await page.getByRole('button', { name: 'Create coding session', exact: true }).click();
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await page.waitForFunction(() => !document.getElementById('send').disabled);
+  await composer.focus();
+  await page.keyboard.type('Read the notes.');
+  await page.keyboard.press('Enter');
+  const approval = page.getByRole('article', { name: 'Approval needed Read workspace notes' });
+  await approval.waitFor();
+  assert.equal(await approval.getByText('Scripted demo approval').isVisible(), true);
+  assert.equal(await approval.getByRole('button', { name: 'Allow once' }).isVisible(), true);
+  async function contrastRatios() {
+    return page.evaluate(() => {
+      function luminance(rgb) {
+        const linear = rgb.match(/[\d.]+/g).slice(0, 3).map(value => {
+          const channel = Number(value) / 255;
+          return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+        });
+        return linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722;
+      }
+      function ratio(first, second) {
+        const foreground = luminance(first);
+        const background = luminance(second);
+        return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05);
+      }
+      const root = getComputedStyle(document.documentElement);
+      const panel = getComputedStyle(document.querySelector('.approval'));
+      const setting = getComputedStyle(document.querySelector('.approval-setting'));
+      const action = getComputedStyle(document.querySelector('.approval-actions .primary'));
+      return [ratio(root.color, root.backgroundColor), ratio(setting.color, panel.backgroundColor),
+        ratio(action.color, action.backgroundColor), ratio(action.borderColor, action.backgroundColor)];
+    });
+  }
+  for (const theme of ['dark', 'light']) {
+    await page.getByLabel('Theme').selectOption(theme);
+    const ratios = await contrastRatios();
+    assert.ok(ratios.slice(0, 3).every(ratio => ratio >= 4.5) && ratios[3] >= 3, `${theme} ${JSON.stringify(ratios)}`);
+  }
+  await approval.getByRole('button', { name: 'Refuse' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByText('The demo action was declined.').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'prompt');
+  await page.reload();
+  await page.getByText('The demo action was declined.').waitFor();
+  assert.equal(await page.getByLabel('Theme').inputValue(), 'light');
 });

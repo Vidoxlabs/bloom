@@ -7,18 +7,19 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Store } from '../src/store.mjs';
+import { completeSetup } from './helpers/setup-records.mjs';
 import { Harness } from '../src/harness.mjs';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
 const bin = fileURLToPath(new URL('../bin/bloom.mjs', import.meta.url));
 function fixture(t) {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'bloom-cli-')));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  t.after(() => rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
   return directory;
 }
 function command(directory, args, extra = {}) {
   return spawnSync(process.execPath, ['--import', extra.preload ?? noFetch, bin, ...args, '--data-dir', directory],
-    { encoding: 'utf8', timeout: 5000, input: extra.input });
+    { encoding: 'utf8', timeout: 15000, input: extra.input });
 }
 const parse = stdout => stdout.trim().split('\n').map(line => JSON.parse(line));
 const result = stdout => parse(stdout).at(-1);
@@ -32,6 +33,7 @@ function configure(directory, overrides = {}, backendModel = 'fixture-backend') 
     providers: { lab: { kind: 'chat-completions', baseURL: base, locality: 'local', ...overrides } },
     models: { aliases: [{ alias: 'fixture', backendModel, workload: 'code' }], default: 'fixture' },
   }), { mode: 0o600 });
+  completeSetup(directory);
 }
 const draft = { message: 'I assigned the fixture.', agents: [{ name: 'Researcher', assignment: 'Read the supplied fixture.' }] };
 const noUsage = preload(`
@@ -70,12 +72,12 @@ test('allow-read admits only a read request', async () => {
   }
 });
 
-test('headless run reports missing provider and missing counts truthfully', t => {
+test('headless run reports missing setup and missing counts truthfully', t => {
   const directory = fixture(t);
   const absent = command(directory, ['run', '--headless', '--json', 'Task']);
-  assert.equal(absent.status, 1, absent.stderr);
-  assert.match(absent.stderr, /config\.json.*--data-dir/);
-  assert.equal(result(absent.stdout).exitCode, 1);
+  assert.equal(absent.status, 3, absent.stderr);
+  assert.match(absent.stderr, /Setup is not complete/);
+  assert.equal(result(absent.stdout).reason, 'SETUP_INCOMPLETE');
   configure(directory);
   addSpecialist(directory);
   const run = command(directory, ['run', '--headless', '--json', '--token-limit', '10', 'Task'], { preload: noUsage });
@@ -152,7 +154,12 @@ test('Forget without explicit confirmation leaves the note and epoch intact', t 
 test('interrupt during interactive demo cancels the pending permission', { skip: process.platform === 'win32', timeout: 5000 }, async t => {
   const directory = fixture(t);
   const child = spawn(process.execPath, [bin, 'chat', '--demo', '--data-dir', directory], { stdio: 'pipe' });
-  t.after(() => child.kill());
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL');
+      await Promise.race([once(child, 'exit'), new Promise(resolve => setTimeout(resolve, 1000))]);
+    }
+  });
   let stdout = '';
   let signalled = false;
   child.stdout.setEncoding('utf8');

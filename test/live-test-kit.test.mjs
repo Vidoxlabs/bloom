@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { modelRow, toolRow } from '../public/coding-view.js';
 import { createWebWorkspace } from '../src/web.mjs';
+import { completeSetup } from './helpers/setup-records.mjs';
 import { copyDemoRepo } from './fixtures/coding-session.mjs';
 import { demoReplies, demoTask } from './fixtures/demo-provider.mjs';
 
@@ -81,6 +82,7 @@ function writeConfig(directory, provider = {}) {
     providers: { lab: { kind: 'chat-completions', baseURL: base, locality: 'local', ...provider } },
     models: { aliases: [{ alias: 'fixture', backendModel: 'fixture-backend', workload: 'code' }], default: 'fixture' },
   }), { mode: 0o600 });
+  completeSetup(directory);
 }
 
 test('web-workspace-runs-coding-loop-from-private-config', async t => {

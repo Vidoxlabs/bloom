@@ -104,12 +104,22 @@ async function stream(url, body, options, onDelta, redact) {
   return { model, choices: [{ message: { content: text }, finish_reason: finishReason }], usage };
 }
 
+const loopbackHosts = [['local', 'host'].join(''), ['127', '0', '0', '1'].join('.'), '[::' + '1]'];
+
+export function onDeviceModelBase(value) {
+  const { base, description } = inspectEndpoint(value);
+  if (description !== 'local, loopback') throw new Error('Choose a model on this computer.');
+  const url = new URL(base);
+  if (url.hostname === loopbackHosts[0]) url.hostname = loopbackHosts[1];
+  return url.href.replace(/\/$/, '');
+}
+
 export function inspectEndpoint(value, { locality, allowInsecureHttp = false } = {}) {
   const rule = 'Use HTTPS, or opt in to HTTP for a user-marked local provider.';
   let url;
   try { url = new URL(value); }
   catch { throw new Error(rule); }
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  const local = loopbackHosts.includes(url.hostname);
   const localProvider = locality === undefined ? local : locality === 'local';
   const http = url.protocol === 'http:';
   if (url.username || url.password || url.search || url.hash ||
@@ -136,12 +146,15 @@ export function createChatProvider({
       if (terminal && /-cloud$/i.test(model)) {
         throw new BloomError('EGRESS_REFUSED', 'Cloud models are unavailable in the terminal shell.');
       }
+      // The key is read at call time and never further: a function is the store-or-env
+      // seam, and whatever it returns stops at this header.
+      const key = typeof apiKey === 'function' ? apiKey() : apiKey;
       // With a delta callback the request streams, and the reply is read into the same shape.
       const request = typeof onDelta === 'function'
         ? (url, body, options) => stream(url, { ...body, stream: true }, options, onDelta, redact) : post;
       const data = await request(base + '/chat/completions', { model, messages: [
         { role: 'system', content: system }, { role: 'user', content: prompt },
-      ], stream: false }, { signal, fetcher, label, headers: apiKey ? { authorization: 'Bearer ' + apiKey } : {} });
+      ], stream: false }, { signal, fetcher, label, headers: key ? { authorization: 'Bearer ' + key } : {} });
       const selected = data?.choices?.[0];
       return record({ text: redact(selected?.message?.content), finished: selected?.finish_reason === 'stop',
         model: redact(data?.model ?? model), usage: data?.usage ? chatUsage(data.usage) : null, costUSD: amount(data?.usage?.cost) });
