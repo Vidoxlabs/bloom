@@ -5,8 +5,8 @@
   "type": "module",
   "license": "MIT",
   "dependencies": {
-    "@vidoxlabs/drosera": "github:Vidoxlabs/drosera#1b49e5f05f2ddcae69820a606e86ab8aad810df0",
-    "@vidoxlabs/seed": "github:Vidoxlabs/seed#cd65202b238c8d1c4c3c26aa360e391c0c979775"
+    "@vidoxlabs/drosera": "github:Vidoxlabs/drosera#aacc589d29b883f652b39edc4b8c09955a0722ba",
+    "@vidoxlabs/seed": "github:Vidoxlabs/seed#3acc358b2d98cdb118ab33f8ef4d6f959b8f3661"
   },
   "engines": {
     "node": ">=22.13.0"

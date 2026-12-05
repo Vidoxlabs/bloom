@@ -87,7 +87,7 @@ test('package.json pins seed to one full commit, and the installed seed is the r
   const { readFile } = await import('node:fs/promises');
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.match(pkg.dependencies['@vidoxlabs/seed'], /^github:Vidoxlabs\/seed#[0-9a-f]{40}$/);
-  assert.equal(pkg.dependencies['@vidoxlabs/seed'], 'github:Vidoxlabs/seed#cd65202b238c8d1c4c3c26aa360e391c0c979775');
+  assert.equal(pkg.dependencies['@vidoxlabs/seed'], 'github:Vidoxlabs/seed#3acc358b2d98cdb118ab33f8ef4d6f959b8f3661');
   const { VERSION } = await import('@vidoxlabs/seed');
   assert.equal(VERSION, '0.12.0');
 });
