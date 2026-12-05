@@ -51,7 +51,7 @@ None. This capability introduces no tool IDs.
 - `invalid-team-document-stops-before-model-call`: malformed `agents` or `tools` document, unknown tool in `allowedTools`, or invalid tool ID stops via `checkRegistryDocuments` before invoking the provider.
 - `revise-verdict-blocks-assembly`: a specialist review returning `revise` halts assembly and downstream assignments.
 - `deterministic-verifier-makes-zero-model-calls`: verifier seat validates hashes and invariants deterministically with zero calls to `provider.generate`.
-- `seats-data-uses-role-ids-only-no-instruction-files`: `src/seats.mjs`, `members` rows, emitted events, tool IDs, and model prompts carry only `chair`, `framing`, `risk`, `coherence`, and `sequencing` role IDs with no display names or instruction markdown files, while display labels come from the design canon and are read only by renderers (pending `D12`).
+- `seats-data-uses-role-ids-only-no-instruction-files`: `src/seats.mjs`, `members` rows, emitted events, tool IDs, and model prompts carry only `chair`, `framing`, `risk`, `coherence`, and `sequencing` role IDs with no display names or instruction markdown files, while display labels come from the design canon and are read only by renderers (superseded, `D12b`: see Open owner decisions; the rewrite follows bloom#18).
 - `bounded-fanout-respects-concurrency-timeout-and-tool-subset`: parallel fan-out enforces max concurrency, cancels/times out slow steps at per-step limit, and rejects tools outside the seat's subset of objective `allowedTools`.
 - `fanout-merges-results-in-plan-order`: regardless of completion arrival order, merged messages and artifacts match original plan step order.
 
@@ -69,7 +69,7 @@ None. This capability introduces no tool IDs.
 
 ## Shared rules and conflicts
 
-- Stored seat rows (`src/seats.mjs` and `members` rows), events, tool IDs, and model prompts carry only the five closed role IDs (`chair`, `framing`, `risk`, `coherence`, `sequencing`); display labels come from the design canon and are read **only by renderers** (pending `D12`).
+- Stored seat rows (`src/seats.mjs` and `members` rows), events, tool IDs, and model prompts carry only the five closed role IDs (`chair`, `framing`, `risk`, `coherence`, `sequencing`); display labels come from the design canon and are read **only by renderers** (superseded, `D12b`: see Open owner decisions; the rewrite follows bloom#18).
 - Pre-run validation delegates to `seed`'s `checkRegistryDocuments` and `parseToolId` rather than duplicating registry validation in Bloom.
 - Sequencing note: `CAP-08` (`M3`) depends on `CAP-07` (`M3`), which depends on `CAP-06.1` (owner-gate decision record at `M3`, with `CAP-07.3` plan-digest binding folded into `CAP-06.1` under `D14`), keeping all of `CAP-08` inside `M3`.
 
