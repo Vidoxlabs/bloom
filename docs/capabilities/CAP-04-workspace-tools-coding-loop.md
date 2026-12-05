@@ -120,6 +120,7 @@ Bloom's coding sessions (`src/harness.mjs`) currently run only the scripted demo
 
 ## Changes
 
+- `2026-12-04`: Pin seed (`3acc358`) and drosera (`aacc589`) to their current `main` commits so the umbrella's pins agree with Bloom's imports; agent-file refreshes only, no tool, contract or runtime change (CAP-04, bloom#43).
 - `2026-11-29`: Wait for timed-out workspace shell children to exit before resolving so Windows test cleanup does not race on `EBUSY`, and add `--test-timeout=60000` to `npm test` (CAP-04, bloom#32).
 - `2026-11-24`: Use native resolved Git metadata paths on Windows and make the command gate fixture portable (CAP-04, bloom#5).
 
