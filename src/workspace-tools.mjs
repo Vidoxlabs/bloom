@@ -44,6 +44,10 @@ const NODE_WRITE_FLAGS = new Set([
   '--trace-event-file-pattern', '--test-reporter-destination', '--localstorage-file', '--snapshot-blob',
   '--build-snapshot', '--build-snapshot-config', '--experimental-sea-config', '--env-file', '--env-file-if-exists',
   '--experimental-config-file', '--experimental-default-config-file',
+  // Profiling, tracing, report and heap-snapshot options write their output into the working directory.
+  '--prof', '--cpu-prof', '--heap-prof', '--perf-prof', '--perf-basic-prof', '--perf-basic-prof-only-functions',
+  '--trace-event-categories', '--heapsnapshot-signal', '--heapsnapshot-near-heap-limit',
+  '--report-on-signal', '--report-on-fatalerror', '--report-uncaught-exception',
 ]);
 const NODE_WRITE_REASON = 'That node option writes files or reads options from a file.';
 // Each admitted git subcommand lists the options it accepts; anything else is refused, including

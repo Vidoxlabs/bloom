@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import childProcess, { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmod, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, link, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join, relative, sep } from 'node:path';
@@ -547,6 +547,10 @@ const gitWriteForms = [
   ['node', ['--diagnostic-dir=.git', 'warn.mjs']],
   ['node', ['--report-dir=.git', 'warn.mjs']],
   ['node', ['--logfile=.git/config', '--prof', 'warn.mjs']],
+  ['node', ['--prof', 'warn.mjs']],
+  ['node', ['--cpu-prof', 'warn.mjs']],
+  ['node', ['--heap_prof', 'warn.mjs']],
+  ['node', ['--report-on-fatalerror', 'warn.mjs']],
   ['node', ['--env-file=probe.env', 'warn.mjs']],
   ['node', ['--test-reporter-destination=.git/config', '--test']],
   ['node', ['warn.mjs', '.git/config']],
@@ -663,6 +667,28 @@ test('git-write-forms-leave-dot-git-byte-identical', async t => {
     if (outcome !== 'refused' || touched.length) changed.push({ form: describeForm(form), outcome, touched });
   }
   assert.deepEqual(changed, [], 'each form is refused and .git is unchanged');
+});
+
+// A hardlink shares the metadata inode, so its path never names .git. A node script could make one;
+// git has no admitted option that writes to a named file, and file writes replace by rename, which
+// breaks the link instead of writing through it.
+test('hardlink-to-dot-git-metadata-is-never-written-through', async t => {
+  const { root, outside, tools } = await fixture(t, { timeoutMs: 3000 });
+  await gitFixture(root, outside);
+  try {
+    await link(join(root, '.git', 'config'), join(root, 'alias'));
+  } catch (error) {
+    if (!['EACCES', 'ENOSYS', 'ENOTSUP', 'EPERM', 'EXDEV'].includes(error.code)) throw error;
+    t.skip(`Hard links unavailable: ${error.code}`);
+    return;
+  }
+  const before = await digestTree(join(root, '.git'));
+  for (const args of [['log', '-1', '--output=alias'], ['diff', '--output=alias'], ['log', '--outp=alias']]) {
+    await assert.rejects(tools.checkCommand({ command: 'git', args }), { code: 'WORKSPACE_COMMAND_REFUSED' }, args.join(' '));
+  }
+  await tools.execute('workspace.file.update', { path: 'alias', oldText: '[core]', newText: '[core]\nfsmonitor = true' });
+  assert.match(await readFile(join(root, 'alias'), 'utf8'), /fsmonitor/);
+  assert.deepEqual(await digestTree(join(root, '.git')), before, '.git is unchanged');
 });
 
 test('dot-git-segment-refused-through-links-and-attached-values', async t => {
