@@ -98,7 +98,10 @@ export async function probeProvider({
   provider, alias, backendModel, credential, fetcher = fetch, timeouts = PROBE_TIMEOUTS,
 }) {
   const redact = endpointRedactor(provider.baseURL);
-  const headers = credential ? { authorization: 'Bearer ' + credential } : {};
+  // The credential may be a call-time reader (the store-or-env seam); the probe reads it
+  // once, here, and the value stops at this header.
+  const key = typeof credential === 'function' ? credential() : credential;
+  const headers = key ? { authorization: 'Bearer ' + key } : {};
   const checks = [];
   const add = (check, status, detail) => checks.push({ check, status, detail: redact(detail) });
   const slots = { model: unknown, contextLength: unknown, toolCalling: unknown, constrainedOutput: unknown, streaming: unknown };

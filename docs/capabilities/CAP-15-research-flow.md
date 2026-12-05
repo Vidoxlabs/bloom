@@ -69,10 +69,10 @@ Today `src/sources.mjs` (`importURL`) only retrieves literal HTTPS URLs pasted i
 - Fabricating citations or concealing unverified claims as source-backed findings.
 - Adopting `capillary`, `aestivation`, or `drosera` inside `bloom` before their `M2`/`M3` integration slices land.
 
-## Family rules and conflicts
+## Shared rules and conflicts
 
 - Model output never initiates unapproved network egress; `research.source.search` carries `thirdPartyEgress: true` and `ownerGate: true` per `seed/docs/contracts/tool-id.md`.
-- Unknown or missing source support stays explicitly labeled uncited per the family engineering law.
+- Unknown or missing source support stays explicitly labeled uncited per the shared engineering law.
 
 ## Open owner decisions
 

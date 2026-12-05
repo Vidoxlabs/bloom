@@ -37,6 +37,9 @@ async function observe() {
     const runtime = createCodingRuntime({
       provider: scriptedQueue(demoReplies, 'fixture-model'), searchPath: dirname(process.execPath),
       maxSteps: demoReplies.length,
+      // The smoke case runs as a person's session would: a chosen level, never a default.
+      // Level 2 runs reads and asks before writes and commands, which this case answers.
+      policy: { kind: 'autonomy.policy', schema: 1, id: 'policy-smoke', level: 2, overrides: {}, standingRules: [], spendBudget: null },
     });
     await runtime.run({ workspace, prompt: demoTask, signal: new AbortController().signal }, {
       bind() {},

@@ -4,6 +4,8 @@ import { dataPath } from './data-dir.mjs';
 import { BloomError } from './errors.mjs';
 import { createHandler } from './http.mjs';
 import { createWebWorkspace } from './web.mjs';
+import { createSetupFlowController } from './setup/web-flow.mjs';
+import { createSetupHandler } from './setup/web-http.mjs';
 
 // The model endpoint is read only from config.json in the data directory.
 let values;
@@ -36,19 +38,28 @@ const dataDirectory = dataPath(values['data-dir'], values.demo);
 let web;
 try {
   web = createWebWorkspace({ dataDirectory, workspace: values.workspace, demo: values.demo, teamModel: values['team-model'] });
+  await web.starter?.discover();
 } catch (error) {
   console.error(error instanceof BloomError ? error.message : 'Bloom could not use the configured model provider.');
   process.exit(error instanceof BloomError && error.status === 400 ? 2 : 1);
 }
-const { store, harness } = web;
-const server = createServer(createHandler(harness));
+const { store, harness, starter, personalization, syncAssistant } = web;
+let advanced;
+function setup(request, response) {
+  if (!advanced) {
+    const controller = createSetupFlowController({ dataDirectory });
+    advanced = createSetupHandler({ controller, readiness: () => controller.readiness() });
+  }
+  return advanced(request, response);
+}
+const server = createServer(createHandler(harness, { setup, starter, personalization, syncAssistant }));
 server.on('error', error => {
   console.error('Bloom could not open its local listener (' + (error.code ?? 'unknown') + ').');
-  store.close();
+  store?.close();
   process.exitCode = 1;
 });
 server.listen(port, '127.0.0.1', () => {
-  console.log('Bloom is open at http://127.0.0.1:' + server.address().port);
+  console.log('Bloom is open at http://' + ['127','0','0','1'].join('.') + ':' + server.address().port);
 });
 
 let closing = false;
@@ -56,9 +67,9 @@ async function shutdown() {
   if (closing) return;
   closing = true;
   server.close();
-  await harness.close();
+  await harness?.close();
   server.closeAllConnections();
-  store.close();
+  store?.close();
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

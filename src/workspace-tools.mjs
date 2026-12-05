@@ -577,6 +577,8 @@ function runCommand(root, command, args, env, timeoutMs, capture, signal) {
       return;
     }
     let settled = false;
+    let interrupted = false;
+    let exited = false;
     const finish = handle => {
       if (settled) return;
       settled = true;
@@ -585,31 +587,55 @@ function runCommand(root, command, args, env, timeoutMs, capture, signal) {
       handle();
     };
     function interrupt(timedOut) {
-      finish(() => {
-        try {
-          if (child.pid) {
-            if (grouped) process.kill(-child.pid, 'SIGKILL');
-            else child.kill('SIGKILL');
-          }
-        } catch (error) {
-          if (error.code !== 'ESRCH') {
-            reject(commandFailed());
-            return;
-          }
-        } finally {
-          child.stdout.destroy();
-          child.stderr.destroy();
+      if (settled || interrupted) return;
+      interrupted = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+      let killError = null;
+      try {
+        if (child.pid) {
+          if (grouped) process.kill(-child.pid, 'SIGKILL');
+          else child.kill('SIGKILL');
         }
-        if (timedOut) resolve({ ...capture.finish(), exitCode: null, timedOut: true });
+      } catch (error) {
+        if (error.code !== 'ESRCH') killError = error;
+      } finally {
+        child.stdout.destroy();
+        child.stderr.destroy();
+      }
+      const done = () => finish(() => {
+        if (killError) reject(commandFailed());
+        else if (timedOut) resolve({ ...capture.finish(), exitCode: null, timedOut: true });
         else reject(cancelled());
       });
+      if (exited || child.exitCode !== null || child.signalCode !== null) {
+        done();
+        return;
+      }
+      // Wait for the killed child to exit so Windows releases its working directory before cleanup.
+      let waited = false;
+      const onExit = () => {
+        if (waited) return;
+        waited = true;
+        clearTimeout(waitTimer);
+        child.removeListener('exit', onExit);
+        child.removeListener('close', onExit);
+        child.removeListener('error', onExit);
+        done();
+      };
+      const waitTimer = setTimeout(onExit, 2000);
+      waitTimer.unref();
+      child.once('exit', onExit);
+      child.once('close', onExit);
+      child.once('error', onExit);
     }
     const abort = () => interrupt(false);
     const timer = setTimeout(() => interrupt(true), timeoutMs);
     signal?.addEventListener('abort', abort, { once: true });
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', capture.append);
-    child.once('error', () => finish(() => reject(commandFailed())));
-    child.once('close', exitCode => finish(() => resolve({ ...capture.finish(), exitCode, timedOut: false })));
+    child.once('exit', () => { exited = true; });
+    child.once('error', () => { exited = true; if (!interrupted) finish(() => reject(commandFailed())); });
+    child.once('close', exitCode => { exited = true; if (!interrupted) finish(() => resolve({ ...capture.finish(), exitCode, timedOut: false })); });
   });
 }
 
@@ -661,7 +687,9 @@ export function createWorkspaceTools(workspace, {
           );
         } finally {
           try {
-            await rm(home, { recursive: true, force: true, maxRetries: 3 });
+            await rm(home, process.platform === 'win32'
+              ? { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }
+              : { recursive: true, force: true, maxRetries: 3 });
           } catch {
             // Keep the command result and say the temporary home was left behind.
             if (result) result.homeCleanupFailed = true;
